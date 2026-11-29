@@ -22,6 +22,9 @@ on:
       report_run_id:
         description: Only re-print the report from this earlier run's results (nothing is scored again; give the same assets_branch); empty = evaluate
         default: ''
+      compare_detectors:
+        description: Also score these other open detectors on the same images, unedited and after a social re-save (names from CANDIDATES in tools/eval_candidates.py); empty = none
+        default: ''
 
 permissions:
   contents: read
@@ -74,6 +77,21 @@ jobs:
             --dataset "eval-data/$DATASET" --dataset-name "$DATASET" \
             --conditions "$CONDITIONS" --preprocess avg --calibration app --model-name "app as shipped" \
             --json-dir results --scores-csv "results/scores-$DATASET.csv" > "results/$DATASET.txt"
+
+      # Other open detectors on the very same images, for the public comparison. Their
+      # rows use each detector's own preprocessing ("native") and a 0.5 decision point.
+      - name: Score other open detectors
+        if: inputs.compare_detectors != ''
+        env:
+          DATASET: ${{ matrix.dataset }}
+          COMPARE: ${{ inputs.compare_detectors }}
+        run: |
+          set -o pipefail
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "timm>=1.0,<2" "transformers>=4.44,<5" "huggingface_hub>=0.23,<1"
+          python tools/eval_candidates.py --dataset "eval-data/$DATASET" --dataset-name "$DATASET" \
+            --candidates "$COMPARE" --conditions original,social --json-dir results \
+            | tee "results/compare-$DATASET.txt"
 
       # How many files carry Content Credentials at all (counts only).
       - name: Count Content Credentials

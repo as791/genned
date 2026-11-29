@@ -198,6 +198,10 @@ CANDIDATES: dict[str, Candidate] = {
         CommunityForensics(224),
         HFClassifier("ateeqq-siglip", "Ateeqq/ai-vs-human-image-detector", "Apache-2.0"),
         HFClassifier("dima806-vit", "dima806/ai_vs_real_image_detection", "check model card"),
+        # Widely downloaded open detectors, scored only for the public comparison
+        # (robustness-eval.yml `compare_detectors`); test use only, never shipped.
+        HFClassifier("umm-maybe", "umm-maybe/AI-image-detector", "check model card"),
+        HFClassifier("organika-sdxl", "Organika/sdxl-detector", "check model card"),
     ]
 }
 
