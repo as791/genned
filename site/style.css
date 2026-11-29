@@ -206,6 +206,13 @@ section.alt { background: var(--surface-2); }
 .attacks th { font-size: 14px; color: var(--text-2); font-weight: 600; }
 .attacks td strong { color: var(--low); }
 .card .note { margin-top: 14px; }
+.table-title { font-size: 22px; font-weight: 800; margin-top: 40px; }
+.table-title:first-of-type { margin-top: 0; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.compare { min-width: 560px; }
+.compare td:first-child { font-weight: 600; }
+.scroll-hint { display: none; font-size: 14px; color: var(--text-2); margin-top: 6px; }
+@media (max-width: 600px) { .scroll-hint { display: block; } }
 
 /* Privacy band */
 .privacy { background: var(--brand); color: var(--brand-ink); }

@@ -1302,6 +1302,32 @@ video frame the decoder throws on; a video where every frame fails; running out 
 mid-video. Running out of memory while decoding, rotating or scaling an image, and
 malformed EXIF, now also end as "couldn't check" instead of a crash.
 
+### Compared with other open detectors
+
+Same unedited images for every detector (300 AI + 300 real per set; 110 AI on cf-eval;
+300 real phone photos). Other detectors: [Robustness eval 46273604523](https://github.com/as791/genned/actions/runs/46273604523)
+(`compare_detectors`, each with its own preprocessing, "AI" = its own 0.5 decision point).
+Genned v0.5.0/v0.5.1 (the current download): [run 46178015733](https://github.com/as791/genned/actions/runs/46178015733),
+same sets and seeds; "AI" = "Likely AI-generated". Test use only; none of these ships.
+
+| Detector | OpenFake AUC / AP / caught @5% FA | MJ set AUC | cf-eval AUC / caught @5% FA | Defactify AUC | Phone photos called AI |
+|---|---|---|---|---|---|
+| Genned v0.5.1 | 0.953 / 0.961 / 83.3% | 0.896 | 0.868 / 60.9% | 0.997 | 0.7% |
+| Round 5 photo model (not released) | 0.946 / 0.956 / 81.7% | 0.886 | 0.854 / 59.1% | 0.996 | 0.3% |
+| `OwensLab/commfor-model-384` | 0.916 / 0.928 / 68.3% | 0.615 | 0.964 / 89.1% | 0.940 | 0.3% |
+| `Ateeqq/ai-vs-human-image-detector` | 0.900 / 0.918 / 68.7% | 0.875 | 0.517 / 20.0% | 0.826 | 35.3% |
+| `Organika/sdxl-detector` | 0.700 / 0.730 / 25.3% | 0.719 | 0.768 / 33.6% | 0.829 | 35.7% |
+| `umm-maybe/AI-image-detector` | 0.645 / 0.701 / 27.3% | 0.701 | 0.576 / 8.2% | 0.632 | 8.7% |
+| `dima806/ai_vs_real_image_detection` | 0.761 / 0.726 / 18.0% | 0.463 | 0.671 / 14.5% | 0.696 | 81.3% |
+
+Home advantages: Genned trained on OpenFake and Defactify train splits (tests use their test
+splits); Community Forensics 384 on the Community Forensics training set, the source of
+cf-eval. On cf-eval, Community Forensics 384 is clearly better (AUC 0.964 [0.942–0.984] vs
+0.868 [0.826–0.908]); on the MJ set, which Genned never trained on, Genned is best, with
+Ateeqq SigLIP close (0.875). The other detectors' training data is not fully known, so they
+may have seen some of these generators.
+Commercial detectors are not compared: that would mean uploading test images.
+
 ### Freshness
 
 `.github/workflows/freshness.yml` re-tests the app on OpenFake and Community
