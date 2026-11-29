@@ -24,6 +24,10 @@ on:
       inpaint_run_id: {type: string, default: ''}
       resume: {type: boolean, default: false}
       resume_run_id: {type: string, default: ''}
+      init_run_id: {type: string, default: ''}
+      faces_gate: {type: string, default: '0'}
+      uat_weight: {type: string, default: '1'}
+      eps_ramp_epochs: {type: string, default: '1'}
     outputs:
       finished:
         description: "'true' when training reached its last step (or stopped on its own)"
@@ -128,6 +132,13 @@ jobs:
               echo "FairFace fetch failed (attempt $attempt); retrying in 30 s"; sleep 30
               [ "$attempt" = 3 ] && { echo "::error::Could not fetch the FairFace training faces"; exit 1; }
             done
+            # Every 10th face (same fetch seed, so the same faces in every job) is held out:
+            # each validation logs how many of them the model wrongly scores as AI.
+            mkdir -p data/val/faces/real
+            ls data/train/faces/real | sort | awk 'NR % 10 == 0' | while read -r f; do
+              mv "data/train/faces/real/$f" data/val/faces/real/
+            done
+            echo "FairFace faces: train $(ls data/train/faces/real | wc -l), validation $(ls data/val/faces/real | wc -l)"
           fi
           # Many open-weights generators, a few images each (Community Forensics training set,
           # CC-BY-4.0; Systematic and Manual subsets, train rows only; proprietary names excluded).
@@ -212,6 +223,17 @@ jobs:
           run-id: ${{ inputs.resume_run_id }}
           github-token: ${{ github.token }}
 
+      # Start from an earlier run's selected weights instead of the published model (only
+      # the first job: later jobs continue their own saved state).
+      - name: Download the starting checkpoint
+        if: inputs.init_run_id != '' && !inputs.resume && inputs.resume_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: phase3-${{ inputs.model }}-checkpoint
+          path: init
+          run-id: ${{ inputs.init_run_id }}
+          github-token: ${{ github.token }}
+
       # 3 compute threads + 2 data workers on 4 vCPUs: image decoding and edits cost about as
       # much CPU as the model itself.
       - name: Train
@@ -230,9 +252,21 @@ jobs:
           FACES_REAL: ${{ inputs.faces_real }}
           INPAINT: ${{ inputs.inpaint_run_id != '' }}
           CFTRAIN_PER_CLASS: ${{ inputs.commfor_train_per_class }}
+          FACES_GATE: ${{ inputs.faces_gate }}
+          UAT_WEIGHT: ${{ inputs.uat_weight }}
+          EPS_RAMP: ${{ inputs.eps_ramp_epochs }}
         run: |
           set -o pipefail
-          extra=()
+          extra=(--uat-weight "${UAT_WEIGHT:-1}" --eps-ramp-epochs "${EPS_RAMP:-1}")
+          if [ -d init ]; then
+            init_file=$(ls init/"$MODEL"-robust*.pt | grep -v -- '-final' | head -1)
+            [ -n "$init_file" ] || { echo "::error::No $MODEL checkpoint in the starting run's artifact"; exit 1; }
+            extra+=(--init-weights "$init_file")
+          fi
+          if [ -d data/val/faces ]; then
+            extra+=(--faces-val data/val/faces)
+            [ "${FACES_GATE:-0}" != "0" ] && extra+=(--faces-gate "$FACES_GATE")
+          fi
           train_data=(); val_data=()
           [ "${PER_CLASS:-0}" -gt 0 ] && { train_data+=(data/train/openfake); val_data+=(data/val/openfake); }
           [ "${DEFACTIFY_PER_CLASS:-0}" -gt 0 ] && train_data+=(data/train/defactify)

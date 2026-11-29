@@ -568,17 +568,33 @@ MODEL_DEFAULTS = {  # lr, epochs, batch
 }
 
 
-def assess(metrics: dict, base: dict, auc_gate: float, acc_drop: float, collapse_drop: float) -> tuple[bool, bool]:
+def faces_false_alarms(model: nn.Module, x_u8: torch.Tensor, device, batch: int, amp: bool) -> float:
+    """Share of real face images (uint8 views) the model scores as AI (logit > 0)."""
+    model.eval()
+    flagged = 0
+    for i in range(0, len(x_u8), batch):
+        xb = x_u8[i : i + batch].to(device).float() / 255
+        with torch.no_grad(), torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
+            flagged += int((model(xb).float() > 0).sum())
+    return flagged / max(1, len(x_u8))
+
+
+def assess(metrics: dict, base: dict, auc_gate: float, acc_drop: float, collapse_drop: float,
+           faces_gate: float = 0.0) -> tuple[bool, bool]:
     """(eligible, collapsed) for a validation result against the starting model.
 
     eligible: clean AUC within auc_gate of the start and clean accuracy within acc_drop, so a
       checkpoint can't be chosen for "robustness" that is really a degenerate constant output
-      (attempt 2: a 50/50 model scored 31.7% "robust").
+      (attempt 2: a 50/50 model scored 31.7% "robust"). With faces_gate, also: real faces
+      wrongly scored AI at most faces_gate x the start's rate.
     collapsed: clean AUC fell more than collapse_drop below the start - stop training."""
     base_auc, auc = base["clean_auc"], metrics["clean_auc"]
+    faces_ok = True
+    if faces_gate and "faces_fpr" in metrics and base.get("faces_fpr") is not None:
+        faces_ok = metrics["faces_fpr"] <= faces_gate * base["faces_fpr"]
     if base_auc is None or auc is None:
-        return True, False
-    eligible = auc >= base_auc - auc_gate and metrics["clean_acc"] >= base["clean_acc"] - acc_drop
+        return faces_ok, False
+    eligible = auc >= base_auc - auc_gate and metrics["clean_acc"] >= base["clean_acc"] - acc_drop and faces_ok
     return eligible, auc < base_auc - collapse_drop
 
 
@@ -647,7 +663,18 @@ def main() -> None:
                         help="Continue a run saved with --save-state (same data and settings)")
     parser.add_argument("--torch-threads", type=int, default=None,
                         help="CPU compute threads (leave cores for the data workers on CPU-only machines)")
+    parser.add_argument("--init-weights", type=Path, default=None,
+                        help="Start from these weights (an earlier run's <model>-robust*.pt state_dict, loaded "
+                             "weights-only) instead of the published model; the gates then compare with them")
+    parser.add_argument("--faces-val", type=Path, default=None,
+                        help="Folder of held-out real faces (<dir>/real): each validation also logs the share "
+                             "this model wrongly scores as AI (faces_fpr)")
+    parser.add_argument("--faces-gate", type=float, default=0.0,
+                        help="With --faces-val: a checkpoint is eligible only if faces_fpr <= this x the "
+                             "start's (e.g. 0.5 = at least halved, 1 = no worse); 0 = off")
     args = parser.parse_args()
+    if args.faces_gate and not args.faces_val:
+        parser.error("--faces-gate needs --faces-val")
     phase3 = args.objective in PHASE3_OBJECTIVES
     uses_aug = args.objective in ("aug", "aug+uat")
     uses_uat = args.objective in ("uat", "aug+uat")
@@ -678,6 +705,10 @@ def main() -> None:
         parser.error("--train-data and --val-data are required (or use --dry-run)")
 
     net = build_commfor(args.dry_run) if args.model == "commfor" else build_bundled(args.dry_run)
+    if args.init_weights is not None and args.resume_state is None:
+        # Our own CI artifact, a plain state_dict: weights_only refuses anything else.
+        net.load_state_dict(torch.load(args.init_weights, map_location="cpu", weights_only=True), strict=True)
+        print(f"starting from {args.init_weights}", flush=True)
     model = Detector(net, args.model).to(device)
     try:
         edit_weights = parse_edit_weights(args.edit_weights)
@@ -742,6 +773,10 @@ def main() -> None:
         for e in VAL_EDITS:
             views[e] = prepare_views(Images([], 0, args.model, train=False, seed=0, condition=e, items=val_set.items),
                                      args.workers, batch, e)
+    faces_view = None
+    if args.faces_val is not None:
+        faces_view = prepare_views(Images([args.faces_val], 100_000, args.model, train=False, seed=args.seed + 2),
+                                   args.workers, batch, "faces")
 
     def validate() -> dict:
         started_v = time.time()
@@ -751,6 +786,8 @@ def main() -> None:
                                       args.grad_chunks)
         else:
             metrics = evaluate(model, val_loader, device, eval_eps, amp)
+        if faces_view is not None:
+            metrics["faces_fpr"] = faces_false_alarms(model, faces_view[0], device, batch, amp)
         before = current_memory_gb()
         release_memory()
         free = available_memory_gb()
@@ -938,7 +975,7 @@ def main() -> None:
             train_avg = {f"train_{k}": v / max(1, since) for k, v in sums.items()}
             sums = {k: 0.0 for k in sums}
             since = 0
-            eligible, collapsed = assess(metrics, base, args.auc_gate, args.acc_drop, args.collapse_drop)
+            eligible, collapsed = assess(metrics, base, args.auc_gate, args.acc_drop, args.collapse_drop, args.faces_gate)
             record = {"step": step, "epoch": round(step / steps_per_epoch, 2), "eps_255": round(cur_eps * 255, 3),
                       "beta": round(cur_beta, 3), "eligible": eligible, **metrics, **train_avg}
             log["evaluations"].append(record)
@@ -947,8 +984,10 @@ def main() -> None:
                       f"(start {base['clean_auc']:.3f}), clean acc {metrics['clean_acc']:.1%}, edited AUC mean "
                       f"{metrics['edit_auc_mean']:.3f} / min {metrics['edit_auc_min']:.3f} (start "
                       f"{base['edit_auc_mean']:.3f} / {base['edit_auc_min']:.3f}), universal robust acc "
-                      f"@{args.eps:g}/255 {metrics[key_name]:.1%} (start {base[key_name]:.1%}) - "
-                      f"{'eligible' if eligible else 'NOT eligible'}", flush=True)
+                      f"@{args.eps:g}/255 {metrics[key_name]:.1%} (start {base[key_name]:.1%})"
+                      + (f", real faces scored AI {metrics['faces_fpr']:.1%} (start {base.get('faces_fpr', 0):.1%})"
+                         if "faces_fpr" in metrics else "")
+                      + f" - {'eligible' if eligible else 'NOT eligible'}", flush=True)
             else:
                 print(f"validation @ epoch {record['epoch']}: clean AUC {metrics['clean_auc']:.3f} "
                       f"(start {base['clean_auc']:.3f}), clean acc {metrics['clean_acc']:.1%}, "
@@ -982,7 +1021,7 @@ def main() -> None:
             print(f"  saved training state at step {step}/{total_steps} (before the last validation)", flush=True)
         # Don't lose the training since the last validation: score it once before stopping.
         metrics = validate()
-        eligible, _ = assess(metrics, base, args.auc_gate, args.acc_drop, args.collapse_drop)
+        eligible, _ = assess(metrics, base, args.auc_gate, args.acc_drop, args.collapse_drop, args.faces_gate)
         record = {"step": step, "epoch": round(step / steps_per_epoch, 2), "eligible": eligible, **metrics}
         log["evaluations"].append(record)
         score = selection_score(args.objective, metrics, args.eps) if phase3 else metrics[key_name]

@@ -339,6 +339,28 @@ class UniversalTrainingTest(unittest.TestCase):
         delta = torch.rand(1, 3, 40, 40)
         self.assertEqual(tuple(self.ft.jitter(delta).shape), (1, 3, 40, 40))
 
+    def test_faces_gate_needs_the_false_alarms_cut(self):
+        base = {"clean_auc": 0.80, "clean_acc": 0.75, "faces_fpr": 0.10}
+        good = {"clean_auc": 0.80, "clean_acc": 0.75}
+        self.assertEqual(self.ft.assess({**good, "faces_fpr": 0.04}, base, 0.01, 0.05, 0.05, 0.5), (True, False))
+        self.assertEqual(self.ft.assess({**good, "faces_fpr": 0.06}, base, 0.01, 0.05, 0.05, 0.5), (False, False))
+        # Off by default, and the usual gates still apply with it on.
+        self.assertEqual(self.ft.assess({**good, "faces_fpr": 0.20}, base, 0.01, 0.05, 0.05), (True, False))
+        self.assertEqual(self.ft.assess({"clean_auc": 0.70, "clean_acc": 0.75, "faces_fpr": 0.0}, base,
+                                        0.01, 0.05, 0.05, 0.5), (False, True))
+
+    def test_faces_false_alarms_counts_positive_logits(self):
+        torch = self.torch
+
+        class Brightness(torch.nn.Module):
+            def forward(self, x):
+                return x.mean(dim=(1, 2, 3)) - 0.5
+
+        x_u8 = torch.cat([torch.full((3, 3, 8, 8), 200, dtype=torch.uint8),
+                          torch.full((5, 3, 8, 8), 20, dtype=torch.uint8)])
+        rate = self.ft.faces_false_alarms(Brightness(), x_u8, torch.device("cpu"), batch=3, amp=False)
+        self.assertAlmostEqual(rate, 3 / 8)
+
     def test_selection_score(self):
         metrics = {"edit_auc_mean": 0.8, "uap_robust_acc_8": 0.4}
         self.assertAlmostEqual(self.ft.selection_score("aug", metrics, 8.0), 0.8)

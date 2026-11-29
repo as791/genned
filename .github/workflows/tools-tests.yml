@@ -35,6 +35,13 @@ jobs:
           # The state is saved at the validation between the epochs, not only at the end.
           grep -q "saved training state at step" /tmp/dry-run.log
           grep -q "peak memory" /tmp/dry-run.log
+          # Starting from an earlier run's weights, with the held-out faces check and gate.
+          python -u tools/adv_finetune.py --model commfor --objective aug+uat --dry-run \
+            --init-weights /tmp/dry-run/commfor-final.pt --faces-val /tmp/dry-run/dry-run-data/val \
+            --faces-gate 1 --uat-weight 2 --eps-ramp-epochs 0 \
+            --epochs 1 --evals-per-epoch 1 --workers 0 --out /tmp/dry-run-init | tee /tmp/dry-run-init.log
+          grep -q "starting from /tmp/dry-run/commfor-final.pt" /tmp/dry-run-init.log
+          grep -q "real faces scored AI" /tmp/dry-run-init.log
           python -u tools/adv_finetune.py --model bundled --objective aug+uat --dry-run \
             --edit-consistency 1 --grad-chunks 2 \
             --epochs 1 --evals-per-epoch 1 --workers 0 --out /tmp/dry-run-bundled | tee /tmp/dry-run-bundled.log
