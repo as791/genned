@@ -259,7 +259,8 @@ jobs:
           set -o pipefail
           extra=(--uat-weight "${UAT_WEIGHT:-1}" --eps-ramp-epochs "${EPS_RAMP:-1}")
           if [ -d init ]; then
-            init_file=$(ls init/"$MODEL"-robust*.pt | grep -v -- '-final' | head -1)
+            # The artifact can keep its runs/ folder: search the whole download.
+            init_file=$(find init -type f -name "$MODEL-robust-p3.pt" | sort | head -1)
             [ -n "$init_file" ] || { echo "::error::No $MODEL checkpoint in the starting run's artifact"; exit 1; }
             extra+=(--init-weights "$init_file")
           fi
