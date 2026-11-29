@@ -52,16 +52,16 @@ object ModelConfig {
 
     /**
      * The same scaling for the **retrained photo weights** (`ai-image-detector.onnx`,
-     * accuracy round 4), used only when the photo Community Forensics copy did not load.
-     * The retrained model's logit gaps are much smaller (standard deviation 3.4, against 8.0
+     * accuracy round 5), used only when the photo Community Forensics copy did not load.
+     * The retrained model's logit gaps are much smaller (standard deviation 3.7, against 8.0
      * for the published weights), so it needs its own fit: 3,600 per-image scores (2 public
-     * datasets x 3 conditions, two-view preprocessing) in Robustness eval run 43391428013.
+     * datasets x 3 conditions, two-view preprocessing) in Robustness eval run 46195871250.
      *
-     * This fallback is weaker than the ensemble: 5.0% of unedited real phone photos show
-     * HIGH (ensemble: 0.7%), and 8.0% after a social-media style re-save.
+     * This fallback is weaker than the ensemble: 5.3% of unedited real phone photos show
+     * HIGH (ensemble: 0.3%), and 7.0% after a social-media style re-save.
      */
-    const val PHOTO_CALIBRATION_SLOPE = 0.7748f
-    const val PHOTO_CALIBRATION_INTERCEPT = 0.1916f
+    const val PHOTO_CALIBRATION_SLOPE = 0.6669f
+    const val PHOTO_CALIBRATION_INTERCEPT = -0.1795f
 
     /**
      * Separate calibration for video: P(ai) = sigmoid(SLOPE * meanGap + INTERCEPT), where

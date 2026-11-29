@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
  * Two model pairs are shipped as app assets ([ModelAssets]), each a primary detector
  * ([ModelConfig], run on two views of the image) and Community Forensics ViT-S 224
  * ([CommunityForensicsConfig]):
- * - photos and screen captures ([analyze]): both models retrained in accuracy round 4;
+ * - photos and screen captures ([analyze]): both models retrained (accuracy rounds 4 and 5);
  * - video frames ([videoFrames]): both models with their published weights. The retrained
  *   copies read phone photos and newer generators better but are worse on video.
  *

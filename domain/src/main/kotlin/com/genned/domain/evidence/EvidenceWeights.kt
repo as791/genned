@@ -30,9 +30,9 @@ object EvidenceWeights {
      *
      * Chosen from data by tools/calibrate.py: the lowest threshold at which at most 5% of
      * real images show HIGH in every benchmark dataset x condition. For the shipped models
-     * (photos: Ensemble build run 43339026079; video: run 36196623887) the worst case at
-     * 0.90 is 3.2% of real photos and 2.0% of real videos. After everyday edits it is 5.3%
-     * of real photos (Robustness eval run 43370045934); 0.85 would show up to 7.0%. With
+     * (photos: Ensemble build run 46192508383; video: run 36196623887) the worst case at
+     * 0.90 is 3.0% of real photos and 2.0% of real videos. After everyday edits it is 5.0%
+     * of real photos (Robustness eval run 46195871250); 0.85 would show up to 8.3%. With
      * 0.70, up to 39% of real images in the harder dataset showed HIGH (first model, run
      * 36185656205).
      */
@@ -50,12 +50,13 @@ object EvidenceWeights {
     /**
      * The LOW cut-off for photos and screen captures (see [LOW_THRESHOLD] for video). It is
      * chosen separately from the video one and happens to be equal today.
-     * At 0.15, at most 7.3% of AI photos show LOW on unedited benchmark images (Robustness
-     * eval run 43370045934, report run 43379280573), inside the 10% rule; under everyday
-     * edits (grain, sharpening, screenshot-and-repost) it is up to 12.7%. Real phone photos
-     * read UNCERTAIN 34% of the time. At 0.20 they would read UNCERTAIN 29% of the time,
-     * but 11.3% of unedited and 14.3% of edited AI photos would show LOW. Chosen by the
-     * maintainer with the accuracy round 4 models; it was 0.20 from v0.2.2 to v0.4.0.
+     * With the accuracy round 5 photo models (Robustness eval run 46195871250), at 0.15 at
+     * most 8.3% of AI photos show LOW on unedited images of our own test sets, inside the
+     * 10% rule; under everyday edits (sharpening, screenshot-and-repost) it is up to 11.7%.
+     * On the outside test set (Community Forensics-Eval) it is 14.5% unedited and up to
+     * 19.1% edited. Real phone photos read UNCERTAIN 40% of the time; at 0.20 that would be
+     * 29%, but up to 20.9% of unedited AI photos would show LOW. Chosen by the maintainer
+     * with the accuracy round 4 models; it was 0.20 from v0.2.2 to v0.4.0.
      */
     const val PHOTO_LOW_THRESHOLD = 0.15f
 

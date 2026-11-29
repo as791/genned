@@ -4,10 +4,11 @@ import kotlin.math.exp
 
 /**
  * How the bundled detectors are combined. Photos and video each use their own pair of
- * model files (see internal-docs/MODEL.md "Accuracy round 4"):
- * - **photos:** both models retrained (`ai-image-detector.onnx`, train run 43242952132;
- *   `commfor-224.onnx`, train run 43083106402; open-weights generators only). They read
- *   phone photos and newer generators better but are worse on video;
+ * model files (see internal-docs/MODEL.md "Accuracy round 4" and "Accuracy round 5"):
+ * - **photos:** both models retrained (`ai-image-detector.onnx`, accuracy round 5, train
+ *   run 46099676741; `commfor-224.onnx`, accuracy round 4, train run 43083106402;
+ *   open-weights generators only). They read phone photos and newer generators better but
+ *   are worse on video;
  * - **video:** both models with their published weights (`ai-image-detector-video.onnx`,
  *   `commfor-224-video.onnx`), unchanged.
  *
@@ -26,14 +27,14 @@ import kotlin.math.exp
 object EnsembleConfig {
     const val DISPLAY_NAME = "${ModelConfig.DISPLAY_NAME} + ${CommunityForensicsConfig.DISPLAY_NAME} (ensemble)"
 
-    /** Photos, with both retrained models: Ensemble build run 43339026079. */
+    /** Photos, with both retrained models: Ensemble build run 46192508383 (accuracy round 5). */
     object Photo {
-        const val MEAN_PRIMARY = -0.09054
-        const val STD_PRIMARY = 3.41626
+        const val MEAN_PRIMARY = 0.42378
+        const val STD_PRIMARY = 3.73688
         const val MEAN_CF = -1.48263
         const val STD_CF = 6.01668
-        const val SLOPE = 3.94365
-        const val INTERCEPT = 0.27254
+        const val SLOPE = 3.75540
+        const val INTERCEPT = 0.28723
     }
 
     /** Video, with both published models: Ensemble build run 36196623887. */

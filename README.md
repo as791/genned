@@ -97,45 +97,61 @@ detectors are wrong too often. Details are in
 
 Measured on held-out test images the models never trained on (300 per class), with the
 previous models re-run on the same images. Full results:
-[issue #16](https://github.com/as791/genned/issues/16).
+[evaluation scorecard](internal-docs/MODEL.md#evaluation-scorecard-round-5-photo-model-november-2026)
+and [accuracy round 5](internal-docs/MODEL.md#accuracy-round-5-young-peoples-photos-partial-ai-edits-more-generators).
 
-| v0.5.0 | Before | Now |
+**What changed in round 5** (the photo model was retrained; video is unchanged; 95%
+intervals in brackets). The new model is on `main` and goes out with the next release:
+v0.5.1, the current download, still has the v0.5.0 models.
+
+| Test | v0.5.0 and v0.5.1 | Round 5 (next release) |
 |---|---|---|
-| Real phone photos shown "Uncertain" | 56% | 34% |
-| Real phone photos wrongly shown "Likely AI-generated" | 3.3% | 0.7% |
-| Newer AI generators (OpenFake): AI shown "Likely AI-generated" | 47% | 56% |
-| Newer AI generators (OpenFake): AUC | 0.925 | 0.953 |
-| AI images disguised as real by a universal adversarial pattern | 65% | 28% (37% [29–46%] on a larger re-test) |
+| Real photos of children aged 3–9 (FairFace) wrongly shown "Likely AI-generated" | 4.6% [2.3–9.3%] | 1.3% [0.4–4.7%] |
+| Real photos of ages 10–19 (UTKFace, an independent set) wrongly shown "Likely AI-generated" | 7.0% [3.4–13.7%] | 2.0% [0.6–7.0%] |
+| All real faces (FairFace) wrongly shown "Likely AI-generated" | 0.9% | 0.3% |
+| AI faces (StyleGAN) shown "Likely not AI-generated" after a social-media re-save | 22% | **34%** |
+| AI images disguised as real by a universal adversarial pattern | 37% [29–46%] | **50% [41–59%]** |
 
-**Harder and outside tests** (v0.5.0, 95% intervals in brackets; every number and run is in
-the [evaluation scorecard](internal-docs/MODEL.md#evaluation-scorecard-v050-november-2026)):
+**Main tests, round 5 model:**
 
 | Test | Result |
 |---|---|
-| Community Forensics-Eval, an outside test set with thousands of generators: AUC | 0.868 [0.826–0.908] |
-| Same set: real images wrongly shown "Likely AI-generated" | 2.3% [0.7–4.3%] |
-| Real faces (FairFace), by ethnicity and gender: wrongly shown "Likely AI-generated" | 0–2.4% in every group |
-| Real photos of children aged 3–9: wrongly shown "Likely AI-generated" | 4.6% [2.3–9.3%] and 7.8% [3.6–16%] in two samples |
-| Real photos with part of the picture edited by AI: shown "Likely not AI-generated" | 56% [50–62%] |
+| Newer AI generators (OpenFake): AUC | 0.946 [0.927–0.963] (v0.5.0: 0.953) |
+| Newer AI generators: AI caught at 5% false alarms | 82% |
+| Real phone photos wrongly shown "Likely AI-generated" | 0.3% (2.3% after a social-media re-save) |
+| Real phone photos shown "Uncertain" | 40% |
+| Community Forensics-Eval, an outside test set with thousands of generators: AUC | 0.854 [0.807–0.897] (v0.5.0: 0.868) |
+| Same set: real images wrongly shown "Likely AI-generated" | 1.7% [0.3–3.0%] |
+| Real faces, by ethnicity and gender: wrongly shown "Likely AI-generated" | 0–1.7% in every group |
+| Real photos with part of the picture edited by AI: shown "Likely not AI-generated" | 58% [52–64%] |
 | Content Credentials: agreement with the C2PA reference tool on its 51 test files | 49 agree, 2 differ for known reasons |
+
+A second set of real phone photos (Unsplash Lite): 0.3% wrongly shown "Likely
+AI-generated", 32% "Uncertain".
 
 **Known limitations**
 
 - **AI edits of part of a real photo are usually missed.** More than half of real photos
-  with an AI-inpainted object come out "Likely not AI-generated": the models judge the
-  whole picture, and a small edited area barely changes it.
-- **Photos of young children are wrongly called AI more often** than photos of adults
-  (about 5–8% against about 1%). No ethnicity or gender group is affected this way.
+  with an AI-inpainted object come out "Likely not AI-generated". The models judge the
+  whole picture, and a small edited area barely changes it. Training on inpainted photos
+  in round 5 did not fix this.
+- **Photos of young children** were wrongly called AI more often than photos of adults
+  (about 5–8% in v0.5.0). Round 5 brought this down to about 1–2%, still a little above
+  adults (0.3%). No ethnicity or gender group is affected this way.
+- **AI faces re-saved by a social-media app** are missed more often since round 5: 34% of
+  StyleGAN faces come out "Likely not AI-generated", against 22% before.
 - Pictures from the newest closed AI tools are the hardest case, and often come out
   "Uncertain". On an outside test set with thousands of generators the app is clearly
-  weaker than on its own test sets (AUC 0.868 against 0.90–1.00).
-- Everyday edits (grain, sharpening, screenshots of screenshots) can hide AI: up to 13% of
-  edited AI images still come out "Likely not AI-generated".
+  weaker than on its own test sets (AUC 0.854 against 0.89–1.00).
+- Everyday edits (grain, sharpening, screenshots of screenshots) can hide AI: up to 12% of
+  edited AI images from our own test sets still come out "Likely not AI-generated", and
+  up to 19% on the outside set.
 - Video is checked frame by frame, with no motion or audio analysis. On two video
   benchmarks the app catches 82% and 30% of AI videos at a 5% false-alarm rate; modern
   talking-head fakes remain hard.
-- It is not robust to deliberate attacks. Someone with the model files can make it say
-  anything (see [Responsible AI](#responsible-ai)).
+- It is not robust to deliberate attacks, and round 5 made the photo checks easier to
+  attack (see below). Someone with the model files can make it say anything (see
+  [Responsible AI](#responsible-ai)).
 
 ## Responsible AI
 
@@ -162,19 +178,19 @@ adversarial patterns, transfer attacks from public detectors, black-box query at
 white-box attacks, each also re-saved to hide the traces. The v0.5.0 models were trained
 against universal patterns and everyday edits.
 
-| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 |
-|---|---|---|
-| Universal adversarial pattern | 65% | 28% |
-| Transfer from public detectors | 88% | 65% |
-| Black-box queries | 70% | 40% |
-| White box (attacker has the models) | 100% | 100% |
+| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | Now (round 5) |
+|---|---|---|---|
+| Universal adversarial pattern | 65% | 37% [29–46%] | 50% [41–59%] |
+| Transfer from public detectors | 88% | 57% [48–65%] | 66% [57–74%] |
+| Black-box queries | 70% | 33% [19–51%] | 43% [27–61%] |
+| White box (attacker has the models) | 100% | 100% | 100% |
 
-60 images per attack, at the same strength (8/255) before and after. A larger re-test of
-v0.5.0 (120 images, 95% intervals) puts the universal pattern at 37% [29–46%], transfer at
-57% [48–65%] and black-box queries at 33% [19–51%]; at strengths too small to see (2 to
-4/255) the universal pattern still fools 11 to 23% (details in the
-[scorecard](internal-docs/MODEL.md#deliberate-attacks)). Defences that didn't
-hold up against adaptive attackers, such as an input-consistency check, were not shipped.
+All at the same strength (8/255). "Before" used 60 images per attack. v0.5.0 and round 5
+used 120 images on the same images, with 95% intervals. Round 5's photo model traded some
+attack resistance for fewer false alarms on young people's photos. At strengths too small
+to see (2 to 4/255), the universal pattern fools 11 to 28%, as detailed in the
+[scorecard](internal-docs/MODEL.md#deliberate-attacks). Defences that didn't hold up
+against adaptive attackers, such as an input-consistency check, were not shipped.
 Genned is not robust to someone who has the model files and sets out to fool it.
 
 ## Building from source
@@ -245,7 +261,14 @@ Genned is licensed under the [Apache License 2.0](LICENSE).
   by this project for photos.
 - Training data for the retrained copies: OpenFake (`ComplexDataLab/OpenFake`,
   CC-BY-SA-4.0, open-weights generators only), the Defactify dataset, and real phone photos
-  from LAION-Mobile (`sumathiselvan/LAION-Mobile-streaming`).
+  from LAION-Mobile (`sumathiselvan/LAION-Mobile-streaming`). The round 5 photo model also
+  learned from:
+  - the Community Forensics training set (`OwensLab/CommunityForensics`, CC-BY-4.0; Park
+    & Owens, CVPR 2025);
+  - FairFace real faces, train split (`HuggingFaceM4/FairFace`, CC-BY-4.0; Kärkkäinen &
+    Joo, 2021);
+  - phone photos partly repainted by Stable Diffusion 1.5 inpainting and Kandinsky 2.2,
+    which this project generated itself.
 - Libraries: ONNX Runtime Mobile (MIT); `contentauth/c2pa-android` with the C2PA Rust SDK
   (MIT/Apache-2.0); Kotlin, Jetpack Compose and AndroidX (Apache-2.0); JNA and OkHttp
   (Apache-2.0).

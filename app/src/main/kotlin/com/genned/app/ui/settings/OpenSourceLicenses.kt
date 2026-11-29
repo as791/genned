@@ -13,8 +13,9 @@ data class OpenSourceComponent(
 )
 
 /**
- * Everything the app ships that requires attribution: the libraries in the APK and the two
- * bundled detector models (internal-docs/MODEL.md). License texts are verbatim copies in
+ * Everything the app ships that requires attribution: the libraries in the APK, the two
+ * bundled detector models, and the CC-BY datasets the retrained photo model learned from
+ * (internal-docs/MODEL.md "Accuracy round 5"). License texts are verbatim copies in
  * res/raw. When adding a dependency or model, add it here (OpenSourceLicensesTest checks the
  * bundled models are listed).
  */
@@ -100,6 +101,22 @@ object OpenSourceLicenses {
             license = CC_BY_4,
             copyright = "Coalition for Content Provenance and Authenticity (C2PA)",
             url = "https://github.com/c2pa-org/conformance-public",
+            licenseText = R.raw.license_cc_by_4_0,
+        ),
+        OpenSourceComponent(
+            name = "Community Forensics training set (training data for the retrained photo model; " +
+                "Park & Owens, CVPR 2025)",
+            license = CC_BY_4,
+            copyright = "Jeongsoo Park and Andrew Owens",
+            url = "https://huggingface.co/datasets/OwensLab/CommunityForensics",
+            licenseText = R.raw.license_cc_by_4_0,
+        ),
+        OpenSourceComponent(
+            name = "FairFace (real face photos, training data for the retrained photo model; " +
+                "Kärkkäinen & Joo, 2021)",
+            license = CC_BY_4,
+            copyright = "Kimmo Kärkkäinen and Jungseock Joo",
+            url = "https://github.com/joojs/fairface",
             licenseText = R.raw.license_cc_by_4_0,
         ),
     )

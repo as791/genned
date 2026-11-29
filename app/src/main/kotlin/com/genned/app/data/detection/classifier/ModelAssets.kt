@@ -7,7 +7,7 @@ import java.io.IOException
  * The classifier models are bundled at build time as app assets, never downloaded at
  * runtime (see internal-docs/MODEL.md "Never download a model at runtime"). Photos and video
  * each have their own pair of files:
- * - photos: `models/ai-image-detector.onnx` (primary, retrained in accuracy round 4) and
+ * - photos: `models/ai-image-detector.onnx` (primary, retrained in accuracy round 5) and
  *   `models/commfor-224.onnx` (Community Forensics, retrained);
  * - video frames: `models/ai-image-detector-video.onnx` and `models/commfor-224-video.onnx`,
  *   both with the published weights.

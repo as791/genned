@@ -127,17 +127,19 @@ HIGH_THRESHOLD = 0.90
 # Published weights (models/ai-image-detector-video.onnx): CALIBRATION_SLOPE / _INTERCEPT.
 APP_CALIBRATION = (0.2252, 0.0494)
 # Retrained photo weights (models/ai-image-detector.onnx): PHOTO_CALIBRATION_SLOPE / _INTERCEPT,
-# fit by tools/calibration_refit.py in Robustness eval run 43391428013. --calibration app uses it.
-APP_PHOTO_CALIBRATION = (0.7748, 0.1916)
+# fit by tools/calibration_refit.py in Robustness eval run 46195871250 (accuracy round 5).
+# --calibration app uses it.
+APP_PHOTO_CALIBRATION = (0.6669, -0.1795)
 # Video path (VideoSignalAggregator): mean per-frame logit gap -> this calibration.
 # Keep in sync with ModelConfig.VIDEO_CALIBRATION_* (fit on Video eval run 36190406439).
 APP_VIDEO_CALIBRATION = (0.2071, -1.3977)
 # The shipped ensembles (EnsembleConfig.kt). Keep in sync with EnsembleConfig.
-# Photos: both models retrained in accuracy round 4 (models/ai-image-detector.onnx,
-# models/commfor-224.onnx), fit by tools/ensemble_calibrate.py in Ensemble build run 43339026079.
+# Photos: both models retrained (models/ai-image-detector.onnx in accuracy round 5,
+# models/commfor-224.onnx in round 4), fit by tools/ensemble_calibrate.py in Ensemble build
+# run 46192508383.
 APP_ENSEMBLE = {
-    "mean_d": -0.09054, "std_d": 3.41626, "mean_c": -1.48263, "std_c": 6.01668,
-    "photo": (3.94365, 0.27254),
+    "mean_d": 0.42378, "std_d": 3.73688, "mean_c": -1.48263, "std_c": 6.01668,
+    "photo": (3.75540, 0.28723),
 }
 # Video frames: both models with their published weights (models/ai-image-detector-video.onnx,
 # models/commfor-224-video.onnx), fit in Ensemble build run 36196623887.

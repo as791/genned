@@ -3,9 +3,9 @@
 ## Status in this repository
 
 **The app ships an ensemble of two bundled models** (see "Ensemble (shipped)"), in one
-pair of files for photos and one for video (see "Accuracy round 4"):
-- photos: `ai-image-detector.onnx` (35.2 MB) and `commfor-224.onnx` (Community Forensics
-  ViT-S 224, MIT, 43.5 MB), both retrained by this project;
+pair of files for photos and one for video (see "Accuracy round 4" and "Accuracy round 5"):
+- photos: `ai-image-detector.onnx` (35.2 MB, retrained in round 5) and `commfor-224.onnx`
+  (Community Forensics ViT-S 224, MIT, 43.5 MB, retrained in round 4), both by this project;
 - video: `ai-image-detector-video.onnx` and `commfor-224-video.onnx`, the same two models
   with their published weights.
 
@@ -15,7 +15,7 @@ or fails to load, its first runs alone with its own calibration.
 **The primary classifier model is bundled.** `app/src/main/assets/models/ai-image-detector-video.onnx`
 is the `Dafilab/ai-image-detector` model below, exported to ONNX (export steps in
 "Replacing the model file"); `ai-image-detector.onnx` is the same architecture with the
-round 4 weights. Both are committed to the repository. The export loads and runs on real
+round 5 weights. Both are committed to the repository. The export loads and runs on real
 devices — debug logs show output like
 `Classifier raw output=[[-3.787038, 2.1529553]] -> P(ai)=0.0026`, i.e. the graph
 accepts the `pixel_values` input and emits two raw logits. If the file is ever
@@ -941,7 +941,7 @@ report [43379280573](https://github.com/as791/genned/actions/runs/43379280573)).
 before the change (LOW < 0.20, HIGH ≥ 0.90), each set scored with its own constants.
 "Run A only" swaps just the Community Forensics file.
 
-| | Before | Run A only | Run A + Run B (shipped) |
+| | Before | Run A only | Run A + Run B (shipped in v0.5.0) |
 |---|---|---|---|
 | Phone photos (LAION-Mobile test shards): LOW / UNCERTAIN / HIGH | 40.3 / 56.3 / 3.3% | 62.3 / 37.0 / 0.7% | 70.7 / 28.7 / 0.7% |
 | OpenFake: AUC; AI shown HIGH | 0.925; 47.3% | 0.934; 50.3% | 0.953; 56.3% |
@@ -1029,10 +1029,148 @@ A fine-tune of Community Forensics on GenVideo frames was also tried and rejecte
 pair loads on the first video, so a session that checks both photos and video holds four
 models in memory instead of three.
 
-## Evaluation scorecard (v0.5.0, November 2026)
+### Accuracy round 5: young people's photos, partial AI edits, more generators
+
+**Why.** The v0.5.0 scorecard (below) found three weaknesses:
+- real photos of young children wrongly shown "Likely AI-generated" (FairFace ages 3–9:
+  4.6% and 7.8% in two samples, against about 1% for adults);
+- AI edits of part of a real photo usually missed (MagicBrush: 56% shown "Likely not");
+- weaker results on the outside test set (Community Forensics-Eval AUC 0.868).
+
+**Data added to the round 4 recipe** (open-weights generators only, nothing test-only or
+non-commercial):
+- **Inpainting pairs:** 1,601 real phone photos (LAION-Mobile train shards, not COCO)
+  and the same photos with 5–35% of the picture filled by an open-weights inpainting
+  model: Stable Diffusion 1.5 inpainting (CreativeML OpenRAIL-M) for 1,020 pairs,
+  Kandinsky 2.2 (Apache-2.0) for 581. 70% paste the original pixels back outside the
+  mask. 1,441 for training, 160 held out for validation
+  ([Inpainting data 45952441287](https://github.com/as791/genned/actions/runs/45952441287),
+  [46053046028](https://github.com/as791/genned/actions/runs/46053046028);
+  `tools/make_inpaint_set.py`, `tools/merge_inpaint_pairs.py`).
+- **Real faces:** the FairFace **train** split (CC-BY-4.0, Kärkkäinen & Joo 2021), half
+  of them aged 0–19, balanced over ethnicity × gender. The fairness test uses the
+  validation split, so no photo is in both.
+- **More generators:** the Community Forensics **training** set
+  (`OwensLab/CommunityForensics`, CC-BY-4.0, Park & Owens, CVPR 2025), Systematic and
+  Manual subsets only: 1,787 AI images from 226 open-weights generators. Its commercial
+  subset and its evaluation set are never read.
+- OpenFake at most 300 images per generator (was 600), so more generators are seen.
+
+**Training** (`phase3-train.yml`, aug+uat, edit consistency):
+
+| | Community Forensics (Run A) | EfficientNet-B4 (Run B) |
+|---|---|---|
+| Train run | [46099674076](https://github.com/as791/genned/actions/runs/46099674076) | [46099676741](https://github.com/as791/genned/actions/runs/46099676741) |
+| Images (AI + real) | 8,228 + 9,939 | 6,228 + 6,537 |
+| FairFace faces / phone photos | 1,498 / 2,000 | 896 / 1,200 |
+| Epochs run; weights selected | 5; epoch 5 | 2; epoch 0.61 |
+| Validation clean AUC, start → selected | 0.821 → 0.919 | 0.726 → 0.756 |
+
+Run B's validation fell after epoch 0.61 (clean AUC 0.709 at epoch 2), so the earliest
+checkpoint was kept.
+
+**Three pairings were built** (Ensemble builds
+[46174200695](https://github.com/as791/genned/actions/runs/46174200695) A only,
+[46174198226](https://github.com/as791/genned/actions/runs/46174198226) A + B,
+[46192508383](https://github.com/as791/genned/actions/runs/46192508383) B only, i.e. Run B
+with the round 4 Community Forensics copy) and measured with v0.5.0 on the same images.
+App ensemble, unedited images unless noted; 95% intervals in brackets.
+
+| Measure | v0.5.0 | A only | A + B | **B only (shipped)** |
+|---|---|---|---|---|
+| FairFace (1,190 real faces) shown HIGH | 0.9% | 0.1% | 0.0% | 0.3% [0.1–0.7%] |
+| FairFace ages 3–9 shown HIGH | 4.6% [2.3–9.3%] | 0.7% | 0.0% | 1.3% [0.4–4.7%] |
+| UTKFace (independent, 600 real faces) shown HIGH | 2.3% [1.4–3.9%] | **5.7%** | 1.2% | 1.0% [0.5–2.2%] |
+| UTKFace ages 10–19 shown HIGH | 7.0% [3.4–13.7%] | **12.0%** | 3.0% | 2.0% [0.6–7.0%] |
+| UTKFace groups flagged | ages 10–19 | 5 groups | none | none |
+| MagicBrush edited photos shown LOW | 56.4% [50.4–62.4%] | 41.6% | 45.2% | 57.6% [51.6–63.6%] |
+| OpenSDI partial edits shown LOW | 34.0% | 32.3% | 29.7% | 34.7% |
+| Community Forensics-Eval AUC | 0.868 [0.826–0.908] | 0.878 | 0.867 | 0.854 [0.807–0.897] |
+| Community Forensics-Eval AI shown LOW | 9.1% | 9.1% | 8.2% | 14.5% [8.2–21.8%] |
+| OpenFake AUC | 0.953 [0.935–0.968] | 0.931 | **0.924** | 0.946 [0.927–0.963] |
+| OpenFake caught @5% FA | 83.3% | 72.7% | 70.3% | 81.7% |
+| Defactify AUC | 0.997 | 0.996 | 0.996 | 0.996 |
+| MJ / DALL-E / SD / NBP AUC (after social re-save) | 0.896 (0.872) | 0.896 (0.859) | 0.885 (0.842) | 0.886 (0.856) |
+| Phone photos shown HIGH (original / social) | 0.7 / 2.0% | 2.0 / 5.0% | 1.7 / 3.7% | 0.3 / 2.3% |
+| Phone photos answered (not UNCERTAIN) | 65.7% [60.0–71.0%] | **53.0%** | **48.7%** | 60.3% |
+| StyleGAN faces AUC; AI shown LOW after social re-save | 0.837; 22.0% | 0.850; 3.3% | 0.841; 5.3% | 0.822; **34.0%** |
+| Everyday-edit grid: worst real shown HIGH; cells failing a gate | 5.7%; 25 | 6.7%; 23 | 6.0%; 26 | 5.0%; 28 |
+| Universal pattern @8/255, AI made to look real | 36.7% [29–46%] | 39.2% | 50.0% | 50.0% [41–59%] |
+| Transfer from open detectors @8/255 | 56.7% [48–65%] | 58.3% | 67.5% | 65.8% [57–74%] |
+| Black box (score queries) | 33.3% | 30.0% | 30.0% | 43.3% [27–61%] |
+
+Unsplash Lite phone photos (test only): shown HIGH 0.7% (v0.5.0), 0.3%, 0.3%, 0.3%;
+answered 70.7%, 73.3%, 71.0%, 67.7%.
+
+Runs: detection sets [46178015733](https://github.com/as791/genned/actions/runs/46178015733)
+(v0.5.0), [46178018387](https://github.com/as791/genned/actions/runs/46178018387) (A),
+[46178021450](https://github.com/as791/genned/actions/runs/46178021450) (A + B),
+[46195871250](https://github.com/as791/genned/actions/runs/46195871250) (B); FairFace
+[46178024122](https://github.com/as791/genned/actions/runs/46178024122) /
+[46178026631](https://github.com/as791/genned/actions/runs/46178026631) /
+[46178029492](https://github.com/as791/genned/actions/runs/46178029492) /
+[46195873857](https://github.com/as791/genned/actions/runs/46195873857); MagicBrush
+[46178036935](https://github.com/as791/genned/actions/runs/46178036935) /
+[46178039674](https://github.com/as791/genned/actions/runs/46178039674) /
+[46178042257](https://github.com/as791/genned/actions/runs/46178042257) /
+[46195876299](https://github.com/as791/genned/actions/runs/46195876299); UTKFace, StyleGAN
+and OpenSDI [46178044463](https://github.com/as791/genned/actions/runs/46178044463) /
+[46178047080](https://github.com/as791/genned/actions/runs/46178047080) /
+[46178049568](https://github.com/as791/genned/actions/runs/46178049568) /
+[46195878918](https://github.com/as791/genned/actions/runs/46195878918); attacks
+[45761322700](https://github.com/as791/genned/actions/runs/45761322700) (v0.5.0) /
+[46178052052](https://github.com/as791/genned/actions/runs/46178052052) /
+[46178054452](https://github.com/as791/genned/actions/runs/46178054452) /
+[46195881811](https://github.com/as791/genned/actions/runs/46195881811). The v0.5.0 rows
+reproduce the scorecard's earlier runs exactly.
+
+**Decision.** The rules were set before training: OpenFake, Defactify and the MJ set no
+worse beyond their 95% interval; phone false alarms ≤ 5% and "Uncertain" no worse beyond
+its interval; no fairness group flagged.
+- **A only fails fairness.** On faces it never trained on (UTKFace) it wrongly flags 12%
+  of ages 10–19, 10.7% of White faces and 7.9% of women; it improved only on FairFace,
+  whose train split it saw.
+- **A + B fails OpenFake** (0.924, below v0.5.0's interval) **and phone-photo
+  "Uncertain"** (answered 48.7%). The Run A copy causes both, mostly on Flux.2 Klein,
+  Recraft v3 and Midjourney 7.
+- **B only passes every rule**, and the maintainer chose it. It fixes the false alarms on
+  young people's photos on both face sets.
+
+**What B only costs** (stated in the README and the release notes):
+- deliberate attacks get through more often: a universal pattern 50% (was 37%), transfer
+  from open detectors 66% (was 57%), black-box queries 43% (was 33%; 20% either way after
+  re-saving);
+- more AI faces read "Likely not" after a social-media re-save (StyleGAN: 34%, was 22%);
+- the outside set is a little weaker (AUC 0.854, was 0.868; AI shown LOW 14.5%, was 9.1%);
+- AI edits of part of a photo are still missed (58% shown "Likely not").
+
+FairFace ages 3–9 is still marked by the relative rule (2 of 151, above twice the overall
+0.3%), far below the 5% limit.
+
+**What changed in the app:** only `ai-image-detector.onnx` (photos and screen captures)
+and its constants, mirrored in `tools/evaluate.py`:
+- `EnsembleConfig.Photo`, from Ensemble build 46192508383 (the values the evaluations
+  above used):
+  - standardization 0.42378 / 3.73688 (primary) and −1.48263 / 6.01668 (Community
+    Forensics, unchanged);
+  - slope 3.75540, intercept 0.28723.
+
+  Refitting slope and intercept with phone photos counted as real does not qualify: AI
+  shown LOW rises to 12.3% (pooled) or 15.7% (balanced).
+- `ModelConfig.PHOTO_CALIBRATION_*` (the primary alone, if the Community Forensics copy
+  does not load): slope 0.6669, intercept −0.1795, from 3,600 scores in run 46195871250.
+  - Real phone photos shown HIGH: 5.3% unedited and 7.0% after a social re-save (v0.5.0:
+    5.0% and 8.0%).
+
+The cut-offs stay HIGH 0.90 and photo LOW 0.15. At 0.85, up to 8.3% of edited real images
+would show HIGH.
+
+Video keeps its own files and constants, so it is unchanged.
+
+## Evaluation scorecard (round 5 photo model, November 2026)
 
 The reference for later rounds: every measure, with its 95% interval, for the app as it
-ships (the two photo models combined, rows named `app ensemble` in `tools/evaluate.py`
+ships since accuracy round 5 (v0.5.0's numbers are in that section's table) (the two photo models combined, rows named `app ensemble` in `tools/evaluate.py`
 output; the `app as shipped` rows are the bundled model alone). Intervals: stratified
 bootstrap, 1,000 resamples (AUC, AP, catch rates, band rates); Wilson intervals for
 per-group rates and attack success. Every number below is copied from the linked run's
@@ -1049,20 +1187,25 @@ report.
 
 ### Detection, unedited images
 
-[Robustness eval 45688402738](https://github.com/as791/genned/actions/runs/45688402738),
-150 images per class per set.
+[Robustness eval 46195871250](https://github.com/as791/genned/actions/runs/46195871250),
+300 images per class per set (Community Forensics-Eval: 110 AI).
 
 | Set | AUC | AP | Caught @5% FA | Real shown HIGH | AI shown LOW | Answered |
 |---|---|---|---|---|---|---|
-| Defactify | 0.997 [0.994–0.999] | 0.997 | 98.3% | 0.0% | 0.7% | 82.7% |
-| OpenFake (newest generators) | 0.953 [0.935–0.968] | 0.961 | 83.3% | 0.0% | 7.3% | 71.8% |
-| MJ / DALL-E / SD / Nano Banana Pro | 0.896 [0.873–0.921] | 0.902 | 55.7% | 3.3% | 4.7% | 54.0% |
-| **Community Forensics-Eval** (external) | **0.868 [0.826–0.908]** | 0.790 | 60.9% | 2.3% [0.7–4.3%] | 9.1% | 62.2% |
+| Defactify | 0.996 [0.993–0.998] | 0.996 | 98.0% | 0.0% | 0.3% | 79.7% |
+| OpenFake (newest generators) | 0.946 [0.927–0.963] | 0.956 | 81.7% | 0.0% | 8.3% | 71.8% |
+| MJ / DALL-E / SD / Nano Banana Pro | 0.886 [0.860–0.911] | 0.891 | 56.0% | 3.0% | 5.7% | 51.3% |
+| **Community Forensics-Eval** (external) | **0.854 [0.807–0.897]** | 0.785 | 59.1% | 1.7% [0.3–3.0%] | 14.5% [8.2–21.8%] | 61.7% |
+
+Real phone photos (LAION-Mobile test shards): 0.3% shown HIGH, 2.3% after a social-media
+re-save; 60.3% answered.
+
+Unsplash Lite phone photos: 0.3% shown HIGH, 0.7% after a re-save; 67.7% answered.
 
 Community Forensics-Eval is its authors' own test set: thousands of generators (GANs,
 diffusion models, commercial tools; test only, CC-BY-NC-SA), so it is the closest to a
-fair external comparison. It is Genned's weakest set, but false alarms stay under the
-5% rule. Its weakest generators by AP are older GANs (DFGAN, Hourglass) and DALL-E 2
+fair external comparison. It is Genned's weakest set (a little weaker than v0.5.0's
+0.868), but false alarms stay under the 5% rule. Its weakest generators by AP are older GANs (DFGAN, Hourglass) and DALL-E 2
 ([freshness run 45761979310](https://github.com/as791/genned/actions/runs/45761979310)).
 
 Not yet measured: Deepfake-Eval-2024 (gated on Hugging Face: the owner of the `HF_TOKEN`
@@ -1070,40 +1213,45 @@ account has to accept its terms) and Chameleon (access on request from its autho
 
 ### AI-edited real photos
 
-[Robustness eval 45761053540](https://github.com/as791/genned/actions/runs/45761053540):
+[Robustness eval 46195876299](https://github.com/as791/genned/actions/runs/46195876299):
 MagicBrush test split, 250 real MS-COCO photos and the same photos after one AI edit
 (DALL-E 2 inpainting from an instruction such as "put a cat on the seat"), both saved as
 PNG at the same size.
 
 | Condition | AUC | Caught @5% FA | Edited shown LOW | Original shown HIGH |
 |---|---|---|---|---|
-| Unedited files | 0.621 [0.576–0.672] | 11.6% | **56.4% [50.4–62.4%]** | 0.8% |
-| After a social-media re-encode | 0.606 [0.559–0.656] | 10.8% | 58.4% [52.0–64.4%] | 0.8% |
+| Unedited files | 0.604 [0.558–0.656] | 12.4% | **57.6% [51.6–63.6%]** | 0.4% |
+| After a social-media re-encode | 0.587 [0.541–0.639] | 8.8% | 62.0% [55.6–68.4%] | 0.4% |
 
 **The app does not detect AI edits of part of a real photo:** more than half are shown
 "Likely not AI-generated". The models score the whole image, and a small inpainted region
-barely moves the score.
+barely moves the score. Round 5's training on inpainted photos did not change this for
+the shipped pairing (OpenSDI partial edits by SD 2, SD 3, SDXL and Flux: 34.7% shown LOW).
 
 ### Fairness: real photos wrongly shown "Likely AI-generated"
 
-FairFace (CC-BY-4.0), real faces balanced over ethnicity × gender. Two independent
-samples: 1,190 photos ([run 45688407389](https://github.com/as791/genned/actions/runs/45688407389))
-and 588 photos ([run 45762042272](https://github.com/as791/genned/actions/runs/45762042272)).
-A group is flagged above 5%, or above twice the overall rate with its interval wholly
-above it.
+FairFace (CC-BY-4.0), real faces balanced over ethnicity × gender, 1,190 photos of the
+validation split
+([run 46195873857](https://github.com/as791/genned/actions/runs/46195873857)), and
+UTKFace (in-the-wild faces, test only), 600 photos, 100 per age band
+([run 46195878918](https://github.com/as791/genned/actions/runs/46195878918)). A group is
+flagged above 5%, or above twice the overall rate with its interval wholly above it.
 
-| Group | 1,190-photo sample | 588-photo sample |
+| Group | FairFace | UTKFace |
 |---|---|---|
-| All | 0.9% [0.5–1.6%] | 1.5% [0.8–2.9%] |
-| Each ethnicity (7 groups) | 0.0–1.8% | 0.0–2.4% |
-| Female / Male | 0.7% / 1.2% | 1.0% / 2.0% |
-| **Children aged 3–9** | **4.6% [2.3–9.3%], flagged** | **7.8% [3.6–16.0%], flagged** |
-| Aged 0–2 | 4.3% (1 of 23) | 9.1% (1 of 11), flagged |
+| All | 0.3% [0.1–0.7%] | 1.0% [0.5–2.2%] |
+| Each ethnicity | 0.0–0.6% | 0.0–1.4% |
+| Female / Male | 0.2% / 0.3% | 1.7% / 0.3% |
+| Children aged 3–9 | 1.3% [0.4–4.7%] (2 of 151) | 0.0% |
+| Ages 10–19 | 0.0% | 2.0% [0.6–7.0%] |
+| Aged 0–2 | 4.3% (1 of 23) | 1.0% |
 
-No ethnicity or gender group is flagged. **Young children are, in both samples:** their
-photos are wrongly called AI about five times as often as adults'. Real phone photos by
-phone make: no make flagged (Apple 0.5%, Samsung 1.6% of 64; after social edits Samsung
-4.7%).
+v0.5.0 showed children aged 3–9 as "Likely AI" 4.6% and 7.8% of the time (two FairFace
+samples) and UTKFace ages 10–19 7.0%. Round 5 brought both down. FairFace ages 3–9 and
+0–2 are still marked by the relative rule (2 of 151 and 1 of 23 photos, against an overall
+0.3%), far below the 5% limit; no UTKFace group is flagged. Real phone photos by phone make
+were measured with v0.5.0: no make flagged (Apple 0.5%, Samsung 1.6% of 64; after social
+edits Samsung 4.7%).
 
 ### Content Credentials
 
@@ -1114,8 +1262,8 @@ phone make: no make flagged (Apple 0.5%, Samsung 1.6% of 64; after social edits 
   which the app never fetches; an MP4 c2patool can't read either). With c2pa-android
   0.0.17 one sample disagreed: `polyglot_signed.jpg`, a file valid as two formats at once,
   was read as validly signed. Fixed by c2pa-android 0.1.2.
-- **Coverage** ([run 45762042272](https://github.com/as791/genned/actions/runs/45762042272)):
-  files carrying a C2PA manifest at all: 9 of 150 OpenFake AI images (6.0%), none in any
+- **Coverage** ([run 46195871250](https://github.com/as791/genned/actions/runs/46195871250)):
+  files carrying a C2PA manifest at all: 18 of 300 OpenFake AI images (6.0%), none in any
   other set, real or AI. On these sets the check almost never decides a result; detection
   does the work.
 
@@ -1129,6 +1277,7 @@ regressions, not phone speeds.
 |---|---|---|---|
 | 1.9 s | 0.56 s | 2.8 s | 529 MB / 867 MB |
 
+Measured with the v0.5.0 models; the round 5 photo file has the same architecture and size.
 APK sizes (v0.5.0 release): 190 MB (arm64-v8a), 177 MB (armeabi-v7a), 172 MB (x86_64),
 171 MB (x86), 263 MB universal.
 
@@ -1151,7 +1300,7 @@ Forensics-Eval on the 1st of each month and posts one line per set to
 
 ### Deliberate attacks
 
-[Adversarial eval 45761322700](https://github.com/as791/genned/actions/runs/45761322700):
+[Adversarial eval 46195881811](https://github.com/as791/genned/actions/runs/46195881811):
 the shipped ensemble, 120 attacked AI and 120 real images per row (30 for the black-box
 attack), one job per budget. Share of images an attack flips, direct (no re-save), with
 95% Wilson intervals:
@@ -1160,26 +1309,29 @@ attack), one job per budget. Share of images an attack flips, direct (no re-save
 |---|---|---|---|
 | White box (PGD with EOT), AI made to look real | 100% [97–100%] | 100% | 100% |
 | White box, real made to look AI | 100% | 100% | 100% |
-| **Universal pattern**, AI made to look real (gate ≤ 20% at 8/255) | 10.8% [6–18%] | 22.5% [16–31%] | **36.7% [29–46%]: fails** |
-| Same, after a crop and rescale | 2.5% | 5.0% | 29.2% [22–38%] |
-| Universal pattern, real made to look AI | 0.0% | 1.7% | 0.8% |
-| **Transfer from open detectors**, AI made to look real (gate ≤ 30%) | 22.5% [16–31%] | 37.5% [29–46%] | **56.7% [48–65%]: fails** |
-| Transfer from open detectors, real made to look AI | 3.3% | 2.5% | 4.2% |
-| Black box (score queries) | – | – | 33.3% [19–51%]; 20.0% after re-saving |
+| **Universal pattern**, AI made to look real (gate ≤ 20% at 8/255) | 10.8% [6–18%] | 28.3% [21–37%] | **50.0% [41–59%]: fails** |
+| Same, after a crop and rescale | 2.5% | 7.5% | 39.2% [31–48%] |
+| Universal pattern, real made to look AI | 0.0% | 0.8% | 1.7% |
+| **Transfer from open detectors**, AI made to look real (gate ≤ 30%) | 25.8% [19–34%] | 40.8% [32–50%] | **65.8% [57–74%]: fails** |
+| Transfer from open detectors, real made to look AI | 3.3% | 2.5% | 1.7% |
+| Black box (score queries) | – | – | 43.3% [27–61%]; 20.0% after re-saving |
+
+v0.5.0 on the same images: universal pattern 36.7% [29–46%], transfer 56.7% [48–65%],
+black box 33.3% at 8/255. The round 5 photo model is easier to attack; the intervals
+overlap.
 
 **How visible the change is** (mean over attacked images; SSIM 1 = identical, above about
 0.95 hard to see; LPIPS 0 = identical, about 0.1 and above usually visible):
 
 | Budget | SSIM (PGD / universal / transfer) | LPIPS (PGD / universal / transfer) |
 |---|---|---|
-| 2/255 | 0.985 / 0.989 / 0.986 | 0.007 / 0.006 / 0.015 |
-| 4/255 | 0.949 / 0.957 / 0.950 | 0.031 / 0.032 / 0.059 |
-| 8/255 | 0.844 / 0.859 / 0.845 | 0.099 / 0.106 / 0.171 |
+| 2/255 | 0.985 / 0.988 / 0.986 | 0.007 / 0.006 / 0.015 |
+| 4/255 | 0.949 / 0.957 / 0.950 | 0.031 / 0.033 / 0.059 |
+| 8/255 | 0.843 / 0.859 / 0.845 | 0.100 / 0.108 / 0.171 |
 
 So at budgets too small to see (2 to 4/255) anyone with the model files fools every check,
-a single published pattern fools 11 to 23%, and tools built on other open detectors fool
-23 to 38%. Round 4 reported the universal pattern at 28% on 60 images; this 120-image
-measurement, 36.7% [29–46%], is the better estimate (the two intervals overlap).
+a single published pattern fools 11 to 28%, and tools built on other open detectors fool
+26 to 41%.
 
 ## Replacing the model file
 
