@@ -163,13 +163,13 @@
         <p>Genned is measured on test images it never trained on, and every result is published on GitHub. Here is what the latest models changed.</p>
       </div>
       <div class="stats">
-        <div class="stat"><div class="num">1.3%</div><div class="from">was 4.6%</div><p>Real photos of children aged 3–9 wrongly called "Likely AI-generated"</p></div>
-        <div class="stat"><div class="num">2.0%</div><div class="from">was 7.0%</div><p>Real photos of ages 10–19 wrongly called "Likely AI-generated", on a second, independent face set</p></div>
-        <div class="stat"><div class="num">0.3%</div><div class="from">was 0.7%</div><p>Real phone photos wrongly called "Likely AI-generated"</p></div>
-        <div class="stat"><div class="num">50%</div><div class="from">was 37%</div><p>AI images that a universal adversarial pattern disguises as real: the price of the fix</p></div>
+        <div class="stat"><div class="num">34%</div><div class="from">was 56%</div><p>Real phone photos that come out "Uncertain"</p></div>
+        <div class="stat"><div class="num">0.7%</div><div class="from">was 3.3%</div><p>Real phone photos wrongly called "Likely AI-generated"</p></div>
+        <div class="stat"><div class="num">56%</div><div class="from">was 47%</div><p>Images from newer AI generators caught as "Likely AI-generated"</p></div>
+        <div class="stat"><div class="num">37%</div><div class="from">was 65%</div><p>AI images that a universal adversarial pattern disguises as real</p></div>
       </div>
-      <p class="note">Held-out benchmarks comparing Genned {{VERSION}} with v0.5.0 on the same images: 1,190 FairFace faces and a second face set (UTKFace) for the age figures, 300 images per class elsewhere, 120 per attack. Detection of AI images stays about the same: 82% caught on newer generators when at most 5% of real images are flagged, against 83%. <a href="https://github.com/as791/genned/blob/main/internal-docs/MODEL.md#accuracy-round-5-young-peoples-photos-partial-ai-edits-more-generators">Full results and method</a>.</p>
-      <p class="note">On an outside test set with thousands of AI generators (Community Forensics-Eval) Genned is weaker than on its own tests: AUC 0.854 (95% interval 0.807–0.897), with 1.7% of real images wrongly called AI. Real faces are treated the same across ethnicity and gender (0–1.7% wrongly called AI in every group). <a href="https://github.com/as791/genned/blob/main/internal-docs/MODEL.md#evaluation-scorecard-round-5-photo-model-november-2026">Every measure, with its interval</a>.</p>
+      <p class="note">Held-out benchmarks, 300 images per class, comparing Genned {{VERSION}} with the models it shipped before, on the same images. The attack figure is a later, larger re-test (120 images; 95% interval 29–46%; 28% on the first 60). <a href="https://github.com/as791/genned/issues/16">Full results and method</a>.</p>
+      <p class="note">On an outside test set with thousands of AI generators (Community Forensics-Eval) Genned is weaker than on its own tests: AUC 0.868 (95% interval 0.826–0.908), with 2.3% of real images wrongly called AI. Real faces are treated the same across ethnicity and gender (0–2.4% wrongly called AI in every group). <a href="https://github.com/as791/genned/blob/main/internal-docs/MODEL.md#evaluation-scorecard-v050-november-2026">Every measure, with its interval</a>.</p>
 
       <div class="example" style="margin-top: 72px">
         <div class="profile">
@@ -183,10 +183,9 @@
           <div class="limits">
             <ul>
               <li>A real photo with part of it edited by AI is usually missed: more than half come out "Likely not AI-generated".</li>
-              <li>Real photos of children and teenagers are still wrongly called AI a little more often than photos of adults (about 1–2% against 0.3%).</li>
-              <li>AI faces re-saved by a social-media app are missed more often than before: 34% come out "Likely not AI-generated", against 22%.</li>
+              <li>Real photos of young children are wrongly called AI more often than photos of adults (about 5–8% against about 1%).</li>
               <li>Pictures from the newest closed AI tools are the hardest case.</li>
-              <li>Edits like grain, sharpening or screenshots of screenshots can hide AI: up to 12% of edited AI images still come out "Likely not AI-generated" on our tests, and up to 19% on an outside test set.</li>
+              <li>Edits like grain, sharpening or screenshots of screenshots can hide AI: up to 13% of edited AI images still come out "Likely not AI-generated".</li>
               <li>Someone who sets out to fool it on purpose can.</li>
               <li>Every result is an estimate, not proof.</li>
             </ul>
@@ -219,15 +218,15 @@
           <h3>Tested against attacks</h3>
           <p>Every model release is attacked in CI: universal adversarial patterns, transfer attacks from public detectors, black-box query attacks and white-box attacks, each also re-saved to hide the traces. The latest models were trained against universal patterns and everyday edits.</p>
           <table class="attacks">
-            <thead><tr><th>Attack</th><th>Before</th><th>v0.5.0</th><th>Now</th></tr></thead>
+            <thead><tr><th>Attack</th><th>Before</th><th>Now</th></tr></thead>
             <tbody>
-              <tr><td>Universal adversarial pattern</td><td>65%</td><td>37%</td><td><strong>50%</strong></td></tr>
-              <tr><td>Transfer from public detectors</td><td>88%</td><td>57%</td><td><strong>66%</strong></td></tr>
-              <tr><td>Black-box queries</td><td>70%</td><td>33%</td><td><strong>43%</strong></td></tr>
-              <tr><td>White box (attacker has the models)</td><td>100%</td><td>100%</td><td>100%</td></tr>
+              <tr><td>Universal adversarial pattern</td><td>65%</td><td><strong>28%</strong></td></tr>
+              <tr><td>Transfer from public detectors</td><td>88%</td><td><strong>65%</strong></td></tr>
+              <tr><td>Black-box queries</td><td>70%</td><td><strong>40%</strong></td></tr>
+              <tr><td>White box (attacker has the models)</td><td>100%</td><td>100%</td></tr>
             </tbody>
           </table>
-          <p class="note">Share of AI images an attack disguises as real; lower is better. All at the same attack strength. "Before" used 60 images per attack; v0.5.0 and now use the same images (120 per attack, fewer for black-box queries), so each figure has an uncertainty of several points. The current photo model traded some attack resistance for fewer false alarms on young people's photos. Defences that didn't hold up against adaptive attackers were not shipped. Genned is not robust to someone who has the model files and sets out to fool it. <a href="https://github.com/as791/genned/blob/main/internal-docs/MODEL.md">Method and full results</a>.</p>
+          <p class="note">Share of AI images an attack disguises as real; lower is better. 60 images per attack, at the same attack strength before and after. A larger re-test (120 images) gives 37%, 57% and 33% for the first three, with 95% intervals of about ±8 points. Defences that didn't hold up against adaptive attackers were not shipped. Genned is not robust to someone who has the model files and sets out to fool it. <a href="https://github.com/as791/genned/blob/main/internal-docs/MODEL.md">Method and full results</a>.</p>
         </div>
       </div>
     </div>
