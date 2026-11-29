@@ -101,10 +101,9 @@ previous models re-run on the same images. Full results:
 and [accuracy round 5](internal-docs/MODEL.md#accuracy-round-5-young-peoples-photos-partial-ai-edits-more-generators).
 
 **What changed in round 5** (the photo model was retrained; video is unchanged; 95%
-intervals in brackets). The new model is on `main` and goes out with the next release:
-v0.5.1, the current download, still has the v0.5.0 models.
+intervals in brackets). The new model shipped in v0.6.0.
 
-| Test | v0.5.0 and v0.5.1 | Round 5 (next release) |
+| Test | v0.5.0 and v0.5.1 | v0.6.0 |
 |---|---|---|
 | Real photos of children aged 3–9 (FairFace) wrongly shown "Likely AI-generated" | 4.6% [2.3–9.3%] | 1.3% [0.4–4.7%] |
 | Real photos of ages 10–19 (UTKFace, an independent set) wrongly shown "Likely AI-generated" | 7.0% [3.4–13.7%] | 2.0% [0.6–7.0%] |
@@ -112,7 +111,7 @@ v0.5.1, the current download, still has the v0.5.0 models.
 | AI faces (StyleGAN) shown "Likely not AI-generated" after a social-media re-save | 22% | **34%** |
 | AI images disguised as real by a universal adversarial pattern | 37% [29–46%] | **50% [41–59%]** |
 
-**Main tests, round 5 model:**
+**Main tests, v0.6.0:**
 
 | Test | Result |
 |---|---|
@@ -178,7 +177,7 @@ adversarial patterns, transfer attacks from public detectors, black-box query at
 white-box attacks, each also re-saved to hide the traces. The v0.5.0 models were trained
 against universal patterns and everyday edits.
 
-| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | Now (round 5) |
+| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | v0.6.0 |
 |---|---|---|---|
 | Universal adversarial pattern | 65% | 37% [29–46%] | 50% [41–59%] |
 | Transfer from public detectors | 88% | 57% [48–65%] | 66% [57–74%] |
