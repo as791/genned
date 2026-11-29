@@ -1167,6 +1167,13 @@ would show HIGH.
 
 Video keeps its own files and constants, so it is unchanged.
 
+**Check on main** ([Robustness eval 46230086593](https://github.com/as791/genned/actions/runs/46230086593),
+main sets, 300 per class, original / jpeg75 / social / edits): all 228 "app ensemble"
+rows match run 46195871250 exactly, so the committed file and constants are the ones
+measured. The primary-alone rows have the same AUCs; their bands differ only because that
+run scored them with v0.5.0's fallback calibration, and on main they reproduce the
+5.3% / 7.0% above.
+
 ## Evaluation scorecard (round 5 photo model, November 2026)
 
 The reference for later rounds: every measure, with its 95% interval, for the app as it
@@ -1269,17 +1276,20 @@ edits Samsung 4.7%).
 
 ### Cost on a device
 
-[Device test 45765003049](https://github.com/as791/genned/actions/runs/45765003049),
 Android emulator (x86_64, API 33). Emulator numbers are relative, for catching
 regressions, not phone speeds.
 
-| First photo check (loads models) | Later photo checks (median) | Video check (median) | Peak memory, photo / video |
-|---|---|---|---|
-| 1.9 s | 0.56 s | 2.8 s | 529 MB / 867 MB |
+| Models | First photo check (loads models) | Later photo checks (median) | Video check (median) | Peak memory, photo / video |
+|---|---|---|---|---|
+| v0.5.0 ([device test 45765003049](https://github.com/as791/genned/actions/runs/45765003049)) | 1.9 s | 0.56 s | 2.8 s | 529 MB / 867 MB |
+| Round 5 photo model ([device test 46230088702](https://github.com/as791/genned/actions/runs/46230088702)) | 2.2 s | 0.66 s | 3.0 s | 411 MB / 875 MB |
 
-Measured with the v0.5.0 models; the round 5 photo file has the same architecture and size.
-APK sizes (v0.5.0 release): 190 MB (arm64-v8a), 177 MB (armeabi-v7a), 172 MB (x86_64),
-171 MB (x86), 263 MB universal.
+The round 5 photo file has the same architecture and size as v0.5.0's. Each row is one
+emulator run, so the small time differences (including video, whose models did not
+change) are not separated from run-to-run variation. APK sizes (v0.5.0 release): 190 MB
+(arm64-v8a), 177 MB (armeabi-v7a), 172 MB (x86_64), 171 MB (x86), 263 MB universal; the
+round 5 build's release APKs together are 3 KB larger than the build before it
+([Android CI 46230081214](https://github.com/as791/genned/actions/runs/46230081214)).
 
 ### Robustness to bad files
 
