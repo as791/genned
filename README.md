@@ -103,10 +103,9 @@ and [rounds 6 and 7](internal-docs/MODEL.md#accuracy-rounds-6-and-7-the-attack-f
 
 **What changed in rounds 5 and 7** (round 5 retrained the photo model; round 7 gives the
 harder-to-fool of the two photo models a 60% share of the score; video is unchanged; 95%
-intervals in brackets). Both are on `main` and go out with the next release: v0.5.1, the
-current download, still has the v0.5.0 models.
+intervals in brackets). Both shipped in v0.6.0.
 
-| Test | v0.5.0 and v0.5.1 | Next release |
+| Test | v0.5.0 and v0.5.1 | v0.6.0 |
 |---|---|---|
 | Real photos of children aged 3–9 (FairFace) wrongly shown "Likely AI-generated" | 4.6% [2.3–9.3%] | 1.3% [0.4–4.7%] |
 | Real photos of ages 10–19 (UTKFace, an independent set) wrongly shown "Likely AI-generated" | 7.0% [3.4–13.7%] | 1.0% [0.2–5.4%] |
@@ -114,7 +113,7 @@ current download, still has the v0.5.0 models.
 | AI faces (StyleGAN) shown "Likely not AI-generated" after a social-media re-save | 22% | 24% |
 | AI images disguised as real by a universal adversarial pattern (300 images) | 38% [33–44%] | 42% [36–47%] |
 
-**Main tests, next release:**
+**Main tests, v0.6.0:**
 
 | Test | Result |
 |---|---|
@@ -180,15 +179,17 @@ adversarial patterns, transfer attacks from public detectors, black-box query at
 white-box attacks, each also re-saved to hide the traces. The v0.5.0 models were trained
 against universal patterns and everyday edits.
 
-| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | Next release |
+| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | v0.6.0 |
 |---|---|---|---|
 | Universal adversarial pattern | 65% | 37% [29–46%] | 42% [33–51%] |
 | Transfer from public detectors | 88% | 57% [48–65%] | 56% [47–64%] |
 | Black-box queries | 70% | 33% [19–51%] | 23% [12–41%] |
 | White box (attacker has the models) | 100% | 100% | 100% |
 
-All at the same strength (8/255). "Before" used 60 images per attack. v0.5.0 and the next
-release used 120 images on the same images, with 95% intervals. Round 5's retrained photo
+All at the same strength (8/255). "Before" used 60 images per attack. v0.5.0 and v0.6.0 used
+120 images on the same images, with 95% intervals; a single universal-pattern fit can also
+move by about 5 points from run to run
+([parity note](internal-docs/MODEL.md#accuracy-rounds-6-and-7-the-attack-figure)). Round 5's retrained photo
 model alone made the universal pattern more effective (50%); round 7 gave the
 harder-to-fool model more weight, which brought it back near v0.5.0's level (with 300
 images: 42% [36–47%] against 38% [33–44%]). At strengths too small to see (2 to 4/255),
