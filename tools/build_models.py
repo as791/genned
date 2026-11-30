@@ -46,6 +46,7 @@ from evaluate import (  # noqa: E402
     to_model_input,
     to_tensor,
 )
+from blend_weights import blend_state  # noqa: E402
 from fp16_weights import convert  # noqa: E402
 
 BUNDLED_NAME = "ai-image-detector.onnx"
@@ -81,21 +82,6 @@ def read_checkpoint(spec: str) -> dict:
 def load_checkpoint(module, spec: str) -> None:
     module.load_state_dict(read_checkpoint(spec), strict=True)
     print(f"Loaded fine-tuned weights from {spec}")
-
-
-def blend_state(first: dict, second: dict, alpha: float) -> dict:
-    """(1 - alpha) * first + alpha * second for every floating-point tensor; other tensors
-    (BatchNorm's num_batches_tracked) are kept from `first`. Both must have the same keys
-    and shapes: averaging only makes sense for two fine-tunes of the same weights."""
-    if set(first) != set(second):
-        raise ValueError(f"checkpoints differ in keys: {sorted(set(first) ^ set(second))[:5]}")
-    out = {}
-    for key, a in first.items():
-        b = second[key]
-        if a.shape != b.shape:
-            raise ValueError(f"{key}: shape {tuple(a.shape)} vs {tuple(b.shape)}")
-        out[key] = ((1.0 - alpha) * a + alpha * b.to(a.dtype)) if a.is_floating_point() else a.clone()
-    return out
 
 
 def main() -> None:

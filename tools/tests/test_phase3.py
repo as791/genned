@@ -616,7 +616,7 @@ class BlendCheckpointsTest(unittest.TestCase):
     def test_blend_ends_and_middle(self):
         import torch
 
-        from build_models import blend_state
+        from blend_weights import blend_state
 
         a, b = self._states()
         self.assertTrue(torch.equal(blend_state(a, b, 0.0)["w"], a["w"]))
@@ -629,7 +629,7 @@ class BlendCheckpointsTest(unittest.TestCase):
     def test_blend_refuses_different_models(self):
         import torch
 
-        from build_models import blend_state
+        from blend_weights import blend_state
 
         a, b = self._states()
         with self.assertRaises(ValueError):
