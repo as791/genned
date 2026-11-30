@@ -59,8 +59,8 @@ object EnsembleConfig {
 
     /** The photo ensemble's uncalibrated score. */
     fun combinePhoto(primaryGap: Double, communityForensicsLogit: Double): Double =
-        (1.0 - Photo.WEIGHT_CF) * (primaryGap - Photo.MEAN_PRIMARY) / Photo.STD_PRIMARY +
-            Photo.WEIGHT_CF * (communityForensicsLogit - Photo.MEAN_CF) / Photo.STD_CF
+        (1.0 - Photo.WEIGHT_CF) * ((primaryGap - Photo.MEAN_PRIMARY) / Photo.STD_PRIMARY) +
+            Photo.WEIGHT_CF * ((communityForensicsLogit - Photo.MEAN_CF) / Photo.STD_CF)
 
     /** The video ensemble's uncalibrated score for one frame. */
     fun combineVideo(primaryGap: Double, communityForensicsLogit: Double): Double =
