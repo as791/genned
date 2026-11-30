@@ -17,11 +17,24 @@ class EnsembleConfigTest {
     }
 
     @Test
-    fun `each model contributes its standardized logit with equal weight`() {
+    fun `photos weigh the standardized logits by WEIGHT_CF`() {
         with(EnsembleConfig.Photo) {
-            assertThat(EnsembleConfig.combinePhoto(MEAN_PRIMARY + STD_PRIMARY, MEAN_CF)).isWithin(1e-9).of(0.5)
-            assertThat(EnsembleConfig.combinePhoto(MEAN_PRIMARY, MEAN_CF + STD_CF)).isWithin(1e-9).of(0.5)
+            assertThat(EnsembleConfig.combinePhoto(MEAN_PRIMARY + STD_PRIMARY, MEAN_CF)).isWithin(1e-9).of(1.0 - WEIGHT_CF)
+            assertThat(EnsembleConfig.combinePhoto(MEAN_PRIMARY, MEAN_CF + STD_CF)).isWithin(1e-9).of(WEIGHT_CF)
+            // One raw unit of Community Forensics evidence moves the photo score by WEIGHT_CF / STD_CF.
+            assertThat(EnsembleConfig.combinePhoto(1.0, 1.0) - EnsembleConfig.combinePhoto(1.0, 0.0))
+                .isWithin(1e-9).of(WEIGHT_CF / STD_CF)
         }
+    }
+
+    @Test
+    fun `photo weight leans on Community Forensics and stays a proper share`() {
+        assertThat(EnsembleConfig.Photo.WEIGHT_CF).isGreaterThan(0.5)
+        assertThat(EnsembleConfig.Photo.WEIGHT_CF).isLessThan(1.0)
+    }
+
+    @Test
+    fun `video frames weigh both models equally`() {
         with(EnsembleConfig.Video) {
             assertThat(EnsembleConfig.combineVideo(MEAN_PRIMARY + STD_PRIMARY, MEAN_CF)).isWithin(1e-9).of(0.5)
             assertThat(EnsembleConfig.combineVideo(MEAN_PRIMARY, MEAN_CF + STD_CF)).isWithin(1e-9).of(0.5)

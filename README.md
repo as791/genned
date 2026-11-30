@@ -97,36 +97,38 @@ detectors are wrong too often. Details are in
 
 Measured on held-out test images the models never trained on (300 per class), with the
 previous models re-run on the same images. Full results:
-[evaluation scorecard](internal-docs/MODEL.md#evaluation-scorecard-round-5-photo-model-november-2026)
-and [accuracy round 5](internal-docs/MODEL.md#accuracy-round-5-young-peoples-photos-partial-ai-edits-more-generators).
+[evaluation scorecard](internal-docs/MODEL.md#evaluation-scorecard-round-5-photo-model-with-round-7-weighting-november-2026),
+[accuracy round 5](internal-docs/MODEL.md#accuracy-round-5-young-peoples-photos-partial-ai-edits-more-generators)
+and [rounds 6 and 7](internal-docs/MODEL.md#accuracy-rounds-6-and-7-the-attack-figure).
 
-**What changed in round 5** (the photo model was retrained; video is unchanged; 95%
-intervals in brackets). The new model is on `main` and goes out with the next release:
-v0.5.1, the current download, still has the v0.5.0 models.
+**What changed in rounds 5 and 7** (round 5 retrained the photo model; round 7 gives the
+harder-to-fool of the two photo models a 60% share of the score; video is unchanged; 95%
+intervals in brackets). Both are on `main` and go out with the next release: v0.5.1, the
+current download, still has the v0.5.0 models.
 
-| Test | v0.5.0 and v0.5.1 | Round 5 (next release) |
+| Test | v0.5.0 and v0.5.1 | Next release |
 |---|---|---|
 | Real photos of children aged 3–9 (FairFace) wrongly shown "Likely AI-generated" | 4.6% [2.3–9.3%] | 1.3% [0.4–4.7%] |
-| Real photos of ages 10–19 (UTKFace, an independent set) wrongly shown "Likely AI-generated" | 7.0% [3.4–13.7%] | 2.0% [0.6–7.0%] |
+| Real photos of ages 10–19 (UTKFace, an independent set) wrongly shown "Likely AI-generated" | 7.0% [3.4–13.7%] | 1.0% [0.2–5.4%] |
 | All real faces (FairFace) wrongly shown "Likely AI-generated" | 0.9% | 0.3% |
-| AI faces (StyleGAN) shown "Likely not AI-generated" after a social-media re-save | 22% | **34%** |
-| AI images disguised as real by a universal adversarial pattern | 37% [29–46%] | **50% [41–59%]** |
+| AI faces (StyleGAN) shown "Likely not AI-generated" after a social-media re-save | 22% | 24% |
+| AI images disguised as real by a universal adversarial pattern (300 images) | 38% [33–44%] | 42% [36–47%] |
 
-**Main tests, round 5 model:**
+**Main tests, next release:**
 
 | Test | Result |
 |---|---|
-| Newer AI generators (OpenFake): AUC | 0.946 [0.927–0.963] (v0.5.0: 0.953) |
-| Newer AI generators: AI caught at 5% false alarms | 82% |
-| Real phone photos wrongly shown "Likely AI-generated" | 0.3% (2.3% after a social-media re-save) |
-| Real phone photos shown "Uncertain" | 40% |
-| Community Forensics-Eval, an outside test set with thousands of generators: AUC | 0.854 [0.807–0.897] (v0.5.0: 0.868) |
-| Same set: real images wrongly shown "Likely AI-generated" | 1.7% [0.3–3.0%] |
-| Real faces, by ethnicity and gender: wrongly shown "Likely AI-generated" | 0–1.7% in every group |
-| Real photos with part of the picture edited by AI: shown "Likely not AI-generated" | 58% [52–64%] |
+| Newer AI generators (OpenFake): AUC | 0.952 [0.934–0.968] (v0.5.0: 0.953) |
+| Newer AI generators: AI caught at 5% false alarms | 83% |
+| Real phone photos wrongly shown "Likely AI-generated" | 0.7% (1.3% after a social-media re-save) |
+| Real phone photos shown "Uncertain" | 34% |
+| Community Forensics-Eval, an outside test set with thousands of generators: AUC | 0.864 [0.817–0.906] (v0.5.0: 0.868) |
+| Same set: real images wrongly shown "Likely AI-generated" | 1.3% [0.3–2.7%] |
+| Real faces, by ethnicity and gender: wrongly shown "Likely AI-generated" | 0–1.1% in every group |
+| Real photos with part of the picture edited by AI: shown "Likely not AI-generated" | 60% [54–66%] |
 | Content Credentials: agreement with the C2PA reference tool on its 51 test files | 49 agree, 2 differ for known reasons |
 
-A second set of real phone photos (Unsplash Lite): 0.3% wrongly shown "Likely
+A second set of real phone photos (Unsplash Lite): 0.7% wrongly shown "Likely
 AI-generated", 32% "Uncertain".
 
 **Known limitations**
@@ -136,21 +138,21 @@ AI-generated", 32% "Uncertain".
   whole picture, and a small edited area barely changes it. Training on inpainted photos
   in round 5 did not fix this.
 - **Photos of young children** were wrongly called AI more often than photos of adults
-  (about 5–8% in v0.5.0). Round 5 brought this down to about 1–2%, still a little above
+  (about 5–8% in v0.5.0). Round 5 brought this down to about 1%, still a little above
   adults (0.3%). No ethnicity or gender group is affected this way.
-- **AI faces re-saved by a social-media app** are missed more often since round 5: 34% of
-  StyleGAN faces come out "Likely not AI-generated", against 22% before.
+- **AI faces re-saved by a social-media app** are often missed: 24% of StyleGAN faces come
+  out "Likely not AI-generated" (22% in v0.5.0).
 - Pictures from the newest closed AI tools are the hardest case, and often come out
   "Uncertain". On an outside test set with thousands of generators the app is clearly
-  weaker than on its own test sets (AUC 0.854 against 0.89–1.00).
-- Everyday edits (grain, sharpening, screenshots of screenshots) can hide AI: up to 12% of
+  weaker than on its own test sets (AUC 0.864 against 0.88–1.00).
+- Everyday edits (grain, sharpening, screenshots of screenshots) can hide AI: up to 10% of
   edited AI images from our own test sets still come out "Likely not AI-generated", and
-  up to 19% on the outside set.
+  up to 18% on the outside set.
 - Video is checked frame by frame, with no motion or audio analysis. On two video
   benchmarks the app catches 82% and 30% of AI videos at a 5% false-alarm rate; modern
   talking-head fakes remain hard.
-- It is not robust to deliberate attacks, and round 5 made the photo checks easier to
-  attack (see below). Someone with the model files can make it say anything (see
+- It is not robust to deliberate attacks: a universal adversarial pattern still disguises
+  about 4 in 10 AI images (see below). Someone with the model files can make it say anything (see
   [Responsible AI](#responsible-ai)).
 
 ## Responsible AI
@@ -178,17 +180,19 @@ adversarial patterns, transfer attacks from public detectors, black-box query at
 white-box attacks, each also re-saved to hide the traces. The v0.5.0 models were trained
 against universal patterns and everyday edits.
 
-| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | Now (round 5) |
+| Attack (share of AI images disguised as real; lower is better) | Before | v0.5.0 | Next release |
 |---|---|---|---|
-| Universal adversarial pattern | 65% | 37% [29–46%] | 50% [41–59%] |
-| Transfer from public detectors | 88% | 57% [48–65%] | 66% [57–74%] |
-| Black-box queries | 70% | 33% [19–51%] | 43% [27–61%] |
+| Universal adversarial pattern | 65% | 37% [29–46%] | 42% [33–51%] |
+| Transfer from public detectors | 88% | 57% [48–65%] | 56% [47–64%] |
+| Black-box queries | 70% | 33% [19–51%] | 23% [12–41%] |
 | White box (attacker has the models) | 100% | 100% | 100% |
 
-All at the same strength (8/255). "Before" used 60 images per attack. v0.5.0 and round 5
-used 120 images on the same images, with 95% intervals. Round 5's photo model traded some
-attack resistance for fewer false alarms on young people's photos. At strengths too small
-to see (2 to 4/255), the universal pattern fools 11 to 28%, as detailed in the
+All at the same strength (8/255). "Before" used 60 images per attack. v0.5.0 and the next
+release used 120 images on the same images, with 95% intervals. Round 5's retrained photo
+model alone made the universal pattern more effective (50%); round 7 gave the
+harder-to-fool model more weight, which brought it back near v0.5.0's level (with 300
+images: 42% [36–47%] against 38% [33–44%]). At strengths too small to see (2 to 4/255),
+the universal pattern fools 10 to 22%, as detailed in the
 [scorecard](internal-docs/MODEL.md#deliberate-attacks). Defences that didn't hold up
 against adaptive attackers, such as an input-consistency check, were not shipped.
 Genned is not robust to someone who has the model files and sets out to fool it.

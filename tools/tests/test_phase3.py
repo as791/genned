@@ -576,6 +576,22 @@ class EnsembleWeightTest(unittest.TestCase):
             path.write_text(json.dumps(raw))
             self.assertEqual(evaluate.load_ensemble_params(path)["weight_cf"], 0.7)
 
+    def test_app_constants_match_the_kotlin_ensemble(self):
+        import re
+
+        kt = (Path(__file__).resolve().parents[2] / "app/src/main/kotlin/com/genned/app/data/detection/"
+              "classifier/EnsembleConfig.kt").read_text()
+        photo = kt[kt.index("object Photo"):kt.index("object Video")]
+
+        def const(name):
+            return float(re.search(rf"const val {name} = (-?[0-9.]+)", photo).group(1))
+
+        e = evaluate.APP_ENSEMBLE
+        self.assertEqual(e["weight_cf"], const("WEIGHT_CF"))
+        self.assertEqual(e["photo"], (const("SLOPE"), const("INTERCEPT")))
+        self.assertEqual((e["mean_d"], e["std_d"], e["mean_c"], e["std_c"]),
+                         (const("MEAN_PRIMARY"), const("STD_PRIMARY"), const("MEAN_CF"), const("STD_CF")))
+
     def test_refit_and_attack_tools_use_the_same_weighted_score(self):
         import importlib.util
 

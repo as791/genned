@@ -135,11 +135,13 @@ APP_PHOTO_CALIBRATION = (0.6669, -0.1795)
 APP_VIDEO_CALIBRATION = (0.2071, -1.3977)
 # The shipped ensembles (EnsembleConfig.kt). Keep in sync with EnsembleConfig.
 # Photos: both models retrained (models/ai-image-detector.onnx in accuracy round 5,
-# models/commfor-224.onnx in round 4), fit by tools/ensemble_calibrate.py in Ensemble build
-# run 46192508383.
+# models/commfor-224.onnx in round 4). Standardization from Ensemble build run 46192508383;
+# Community Forensics weight (EnsembleConfig.Photo.WEIGHT_CF), slope and intercept from
+# Ensemble build run 46441223118 (accuracy round 7, branch model-assets-r7-w60).
 APP_ENSEMBLE = {
     "mean_d": 0.42378, "std_d": 3.73688, "mean_c": -1.48263, "std_c": 6.01668,
-    "photo": (3.75540, 0.28723),
+    "photo": (3.69439, 0.32211),
+    "weight_cf": 0.6,
 }
 # Video frames: both models with their published weights (models/ai-image-detector-video.onnx,
 # models/commfor-224-video.onnx), fit in Ensemble build run 36196623887.

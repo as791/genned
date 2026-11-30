@@ -9,6 +9,8 @@ on:
     paths:
       - 'tools/**'
       - '.github/workflows/tools-tests.yml'
+      # test_phase3 checks tools/evaluate.py APP_ENSEMBLE against these app constants.
+      - 'app/src/main/kotlin/com/genned/app/data/detection/classifier/EnsembleConfig.kt'
 
 jobs:
   test:
