@@ -546,5 +546,97 @@ class CalibrationRefitParamsTest(unittest.TestCase):
             self.assertIn("the shipped standardization", shipped)
 
 
+class EnsembleWeightTest(unittest.TestCase):
+    PARAMS = {"mean_d": 0.5, "std_d": 3.0, "mean_c": -1.0, "std_c": 5.0, "photo": (4.0, 0.3)}
+
+    def test_equal_weight_is_exactly_the_app_formula(self):
+        rng = np.random.default_rng(7)
+        for d, c in rng.normal(0, 5, (200, 2)):
+            old = ((d - 0.5) / 3.0 + (c + 1.0) / 5.0) / 2.0
+            self.assertEqual(evaluate.ensemble_score(d, c, self.PARAMS), old)
+            self.assertEqual(evaluate.ensemble_score(d, c, {**self.PARAMS, "weight_cf": 0.5}), old)
+
+    def test_weight_moves_the_score_towards_community_forensics(self):
+        zd, zc = (2.0 - 0.5) / 3.0, (-6.0 + 1.0) / 5.0
+        s = evaluate.ensemble_score(2.0, -6.0, {**self.PARAMS, "weight_cf": 0.7})
+        self.assertAlmostEqual(s, 0.3 * zd + 0.7 * zc)
+        self.assertAlmostEqual(evaluate.ensemble_score(2.0, -6.0, {**self.PARAMS, "weight_cf": 1.0}), zc)
+
+    def test_params_file_weight_defaults_to_equal(self):
+        import json
+        import tempfile
+
+        raw = {"standardization": {"mean_d": 0.5, "std_d": 3.0, "mean_c": -1.0, "std_c": 5.0},
+               "photo": {"slope": 4.0, "intercept": 0.3}, "video": {"slope": 3.0, "intercept": -1.0}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ensemble-params.json"
+            path.write_text(json.dumps(raw))
+            self.assertEqual(evaluate.load_ensemble_params(path)["weight_cf"], 0.5)
+            raw["photo"]["weight_cf"] = 0.7
+            path.write_text(json.dumps(raw))
+            self.assertEqual(evaluate.load_ensemble_params(path)["weight_cf"], 0.7)
+
+    def test_refit_and_attack_tools_use_the_same_weighted_score(self):
+        import importlib.util
+
+        from calibration_refit import ensemble_score as refit_score
+
+        params = {**self.PARAMS, "weight_cf": 0.65}
+        self.assertEqual(refit_score(1.5, -2.0, params), evaluate.ensemble_score(1.5, -2.0, params))
+        if importlib.util.find_spec("torch") is None:
+            return
+        import torch
+
+        from adv_eval import Ensemble
+
+        class Fixed(torch.nn.Module):
+            def __init__(self, value):
+                super().__init__()
+                self.value = value
+
+            def forward(self, x, app_jpeg=True):
+                return torch.full((x.shape[0],), self.value)
+
+        x = torch.zeros(2, 3, 8, 8)
+        for weight in (0.5, 0.65):
+            p = {**self.PARAMS, "weight_cf": weight}
+            out = Ensemble(Fixed(1.5), Fixed(-2.0), shipped=True, params=p)(x)
+            self.assertAlmostEqual(float(out[0]), evaluate.ensemble_score(1.5, -2.0, p), places=5)
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("torch"), "needs torch")
+class BlendCheckpointsTest(unittest.TestCase):
+    def _states(self):
+        import torch
+
+        a = {"w": torch.tensor([1.0, 2.0]), "n": torch.tensor(3)}
+        b = {"w": torch.tensor([3.0, 6.0]), "n": torch.tensor(9)}
+        return a, b
+
+    def test_blend_ends_and_middle(self):
+        import torch
+
+        from build_models import blend_state
+
+        a, b = self._states()
+        self.assertTrue(torch.equal(blend_state(a, b, 0.0)["w"], a["w"]))
+        self.assertTrue(torch.equal(blend_state(a, b, 1.0)["w"], b["w"]))
+        self.assertTrue(torch.allclose(blend_state(a, b, 0.5)["w"], torch.tensor([2.0, 4.0])))
+        self.assertTrue(torch.allclose(blend_state(a, b, 0.25)["w"], torch.tensor([1.5, 3.0])))
+        # Integer buffers (BatchNorm's num_batches_tracked) are kept from the first model.
+        self.assertEqual(int(blend_state(a, b, 0.5)["n"]), 3)
+
+    def test_blend_refuses_different_models(self):
+        import torch
+
+        from build_models import blend_state
+
+        a, b = self._states()
+        with self.assertRaises(ValueError):
+            blend_state(a, {"w": b["w"]}, 0.5)
+        with self.assertRaises(ValueError):
+            blend_state(a, {"w": torch.zeros(3), "n": b["n"]}, 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()

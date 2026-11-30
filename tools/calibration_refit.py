@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from calibrate import HIGH_GRID, LOW_GRID, sigmoid, worst_case  # noqa: E402
 from ensemble_calibrate import load_pairs  # noqa: E402
 from evaluate import APP_ENSEMBLE, HIGH_THRESHOLD, LOW_THRESHOLD, load_ensemble_params  # noqa: E402
+from evaluate import ensemble_score as evaluate_ensemble_score  # noqa: E402
 
 CONDITIONS = ("original", "jpeg75", "social")
 MAX_REAL_HIGH, MAX_AI_LOW, MIN_GAP = 0.05, 0.10, 0.20
@@ -84,8 +85,7 @@ def fold_of(image: str) -> int:
 
 
 def ensemble_score(d: float, c: float, params: dict | None = None) -> float:
-    e = params or APP_ENSEMBLE
-    return ((d - e["mean_d"]) / e["std_d"] + (c - e["mean_c"]) / e["std_c"]) / 2.0
+    return evaluate_ensemble_score(d, c, params or APP_ENSEMBLE)
 
 
 def fit(rows: list[dict], balanced: bool) -> tuple[float, float]:

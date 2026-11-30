@@ -15,6 +15,8 @@ Fails (exit 1) if any parity check exceeds --max-gap-diff.
 Adversarially fine-tuned weights (tools/adv_finetune.py, #15) replace either model with
 --commfor-checkpoint / --bundled-checkpoint: a local .pt file or "hf-repo:filename"
 (private repos use HF_TOKEN). The architecture, export and every check stay the same.
+--bundled-blend FILE --blend-alpha a averages the bundled checkpoint with a second one
+fine-tuned from the same published weights: (1 - a) * first + a * FILE (a "model soup").
 
 Usage:
     python tools/build_models.py --dataset eval-data/defactify --out model-assets \\
@@ -65,18 +67,35 @@ def resolve_checkpoint(spec: str) -> Path:
     return Path(hf_hub_download(repo_id=repo_id, filename=filename))
 
 
-def load_checkpoint(module, spec: str) -> None:
+def read_checkpoint(spec: str) -> dict:
     import torch
 
     path = resolve_checkpoint(spec)
     if "-state" in path.name:
         # A tools/adv_finetune.py --save-state file (our own CI artifact; it also holds RNG
         # states, so it isn't a plain weights file): use its last model weights.
-        state = torch.load(path, map_location="cpu", weights_only=False)["net"]
-    else:
-        state = torch.load(path, map_location="cpu", weights_only=True)
-    module.load_state_dict(state, strict=True)
+        return torch.load(path, map_location="cpu", weights_only=False)["net"]
+    return torch.load(path, map_location="cpu", weights_only=True)
+
+
+def load_checkpoint(module, spec: str) -> None:
+    module.load_state_dict(read_checkpoint(spec), strict=True)
     print(f"Loaded fine-tuned weights from {spec}")
+
+
+def blend_state(first: dict, second: dict, alpha: float) -> dict:
+    """(1 - alpha) * first + alpha * second for every floating-point tensor; other tensors
+    (BatchNorm's num_batches_tracked) are kept from `first`. Both must have the same keys
+    and shapes: averaging only makes sense for two fine-tunes of the same weights."""
+    if set(first) != set(second):
+        raise ValueError(f"checkpoints differ in keys: {sorted(set(first) ^ set(second))[:5]}")
+    out = {}
+    for key, a in first.items():
+        b = second[key]
+        if a.shape != b.shape:
+            raise ValueError(f"{key}: shape {tuple(a.shape)} vs {tuple(b.shape)}")
+        out[key] = ((1.0 - alpha) * a + alpha * b.to(a.dtype)) if a.is_floating_point() else a.clone()
+    return out
 
 
 def main() -> None:
@@ -87,6 +106,10 @@ def main() -> None:
                         help="Fine-tuned efficientnet_b4 state_dict (file or repo:filename); replaces --bundled")
     parser.add_argument("--commfor-checkpoint", default=None,
                         help="Fine-tuned Community Forensics state_dict (file or repo:filename)")
+    parser.add_argument("--bundled-blend", default=None,
+                        help="Second efficientnet_b4 checkpoint to average with --bundled-checkpoint")
+    parser.add_argument("--blend-alpha", type=float, default=0.5,
+                        help="Share of --bundled-blend in the average (0 = first only, 1 = blend only)")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--images", type=int, default=40)
     parser.add_argument("--max-gap-diff", type=float, default=0.05)
@@ -100,6 +123,10 @@ def main() -> None:
 
     if (args.bundled is None) == (args.bundled_checkpoint is None):
         parser.error("pass exactly one of --bundled or --bundled-checkpoint")
+    if args.bundled_blend and not args.bundled_checkpoint:
+        parser.error("--bundled-blend needs --bundled-checkpoint")
+    if not 0.0 <= args.blend_alpha <= 1.0:
+        parser.error("--blend-alpha must be between 0 and 1")
     args.out.mkdir(parents=True, exist_ok=True)
     work = args.out / "_work"
     work.mkdir(exist_ok=True)
@@ -110,6 +137,11 @@ def main() -> None:
 
         net = timm.create_model("efficientnet_b4", pretrained=False, num_classes=2)
         load_checkpoint(net, args.bundled_checkpoint)
+        if args.bundled_blend:
+            net.load_state_dict(blend_state(net.state_dict(), read_checkpoint(args.bundled_blend), args.blend_alpha),
+                                strict=True)
+            print(f"Blended bundled weights: {1 - args.blend_alpha:.2f} x {args.bundled_checkpoint} + "
+                  f"{args.blend_alpha:.2f} x {args.bundled_blend}")
         args.bundled = work / f"fp32-{BUNDLED_NAME}"
         export_bundled(net, args.bundled)
     paths = (collect_images(args.dataset / "ai")[: args.images // 2]

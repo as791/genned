@@ -6,7 +6,10 @@ The app combines the bundled detector (two views, logit gap d) and Community For
 
     s = ((d - mean_d) / std_d + (c - mean_c) / std_c) / 2
 
-then calibrates s separately for photos and for video (a video's s uses the per-video
+With --photo-cf-weight w (default 0.5), photos use the weighted mean
+(1 - w) * zd + w * zc instead (w = 0.5 is the equal mean above); video always uses 0.5.
+
+It then calibrates s separately for photos and for video (a video's s uses the per-video
 mean of each model's frame logits, which is exact because s is linear):
 
     P(ai) = sigmoid(slope * s + intercept)
@@ -37,7 +40,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from calibrate import analyze_mode, auc, fit_platt, sigmoid, worst_case  # noqa: E402
 from ensemble import tpr_at_fpr  # noqa: E402
-from evaluate import COMMFOR_MODEL_NAME, HIGH_THRESHOLD, LOW_THRESHOLD, VIDEO_LOW_THRESHOLD  # noqa: E402
+from evaluate import (  # noqa: E402
+    COMMFOR_MODEL_NAME,
+    HIGH_THRESHOLD,
+    LOW_THRESHOLD,
+    VIDEO_LOW_THRESHOLD,
+    weighted_ensemble_score,
+)
 
 BUNDLED_MODEL_NAME = "app as shipped"
 
@@ -107,7 +116,11 @@ def main() -> None:
     parser.add_argument("--image-scores", type=Path, required=True)
     parser.add_argument("--video-scores", type=Path, default=None)
     parser.add_argument("--json", type=Path, default=None)
+    parser.add_argument("--photo-cf-weight", type=float, default=0.5,
+                        help="Community Forensics' share of the photo score (0.5 = equal weights, as the app)")
     args = parser.parse_args()
+    if not 0.0 <= args.photo_cf_weight <= 1.0:
+        parser.error("--photo-cf-weight must be between 0 and 1")
 
     images = load_pairs(args.image_scores, "avg", "native")
     if not images:
@@ -117,11 +130,12 @@ def main() -> None:
     std = {"mean_d": float(d_all.mean()), "std_d": float(d_all.std()),
            "mean_c": float(c_all.mean()), "std_c": float(c_all.std())}
 
-    def combine(rows: list[dict]) -> None:
+    def combine(rows: list[dict], weight_cf: float = 0.5) -> None:
         for r in rows:
-            r["s"] = ((r["d"] - std["mean_d"]) / std["std_d"] + (r["c"] - std["mean_c"]) / std["std_c"]) / 2.0
+            r["s"] = weighted_ensemble_score((r["d"] - std["mean_d"]) / std["std_d"],
+                                             (r["c"] - std["mean_c"]) / std["std_c"], weight_cf)
 
-    combine(images)
+    combine(images, args.photo_cf_weight)
     out = ["# App ensemble: bundled + Community Forensics 224\n",
            "Scores come from the exact ONNX files the app bundles (fp16 weights). The ensemble score is the "
            "mean of both models' standardized logits; standardization is fit on the photo scores and "
@@ -129,7 +143,11 @@ def main() -> None:
            f"mean_c={std['mean_c']:.4f}, std_c={std['std_c']:.4f}.\n"]
     stats: dict = {}
     summarize("Photos", images, stats, out)
+    if args.photo_cf_weight != 0.5:
+        out.append(f"Photo score weights: bundled {1 - args.photo_cf_weight:.2f}, "
+                   f"Community Forensics {args.photo_cf_weight:.2f} (video: equal).\n")
     photo = calibrate_rows("ensemble (photos)", images, out)
+    photo["weight_cf"] = args.photo_cf_weight
 
     video = None
     if args.video_scores and args.video_scores.exists():

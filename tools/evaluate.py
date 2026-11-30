@@ -156,13 +156,27 @@ def load_ensemble_params(path: Path) -> dict:
     st = raw["standardization"]
     return {"mean_d": st["mean_d"], "std_d": st["std_d"], "mean_c": st["mean_c"], "std_c": st["std_c"],
             "photo": (raw["photo"]["slope"], raw["photo"]["intercept"]),
-            "video": (raw["video"]["slope"], raw["video"]["intercept"])}
+            "video": (raw["video"]["slope"], raw["video"]["intercept"]),
+            # Photo only (video frames always weigh both models equally); files written before
+            # the weight existed mean the equal 0.5.
+            "weight_cf": float(raw["photo"].get("weight_cf", 0.5))}
+
+
+def weighted_ensemble_score(zd, zc, weight_cf: float = 0.5):
+    """(1 - w) * zd + w * zc on standardized scores. At w = 0.5 this is exactly the app's
+    (zd + zc) / 2 (halving is exact in floating point), so equal weights reproduce every
+    earlier result bit for bit."""
+    if weight_cf == 0.5:
+        return (zd + zc) / 2.0
+    return (1.0 - weight_cf) * zd + weight_cf * zc
 
 
 def ensemble_score(primary_gap: float, commfor_logit: float, params: dict | None = None) -> float:
-    """EnsembleConfig.combine: mean of both models' standardized logits."""
+    """EnsembleConfig.combinePhoto: weighted mean of both models' standardized logits
+    (equal weights unless the params carry a photo `weight_cf`)."""
     e = params or APP_ENSEMBLE
-    return ((primary_gap - e["mean_d"]) / e["std_d"] + (commfor_logit - e["mean_c"]) / e["std_c"]) / 2.0
+    return weighted_ensemble_score((primary_gap - e["mean_d"]) / e["std_d"], (commfor_logit - e["mean_c"]) / e["std_c"],
+                                   e.get("weight_cf", 0.5))
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 EDIT_CONDITIONS = ("noise2", "noise4", "noise8", "grain", "blur", "sharpen", "filter", "rescale", "crop80",

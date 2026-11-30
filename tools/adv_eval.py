@@ -85,6 +85,7 @@ from evaluate import (  # noqa: E402
     collect_images,
     logit_difference,
     roc_auc,
+    weighted_ensemble_score,
 )
 from metrics import wilson  # noqa: E402
 
@@ -285,6 +286,7 @@ class Ensemble(torch.nn.Module):
         self.bundled, self.cf = bundled, cf
         e = params or APP_ENSEMBLE
         self.stats = (e["mean_d"], e["std_d"], e["mean_c"], e["std_c"]) if shipped else (0.0, 1.0, 0.0, 1.0)
+        self.weight_cf = e.get("weight_cf", 0.5) if shipped else 0.5
 
     def fit(self, clean: torch.Tensor) -> None:
         with torch.no_grad():
@@ -294,7 +296,8 @@ class Ensemble(torch.nn.Module):
 
     def forward(self, x: torch.Tensor, app_jpeg: bool = True) -> torch.Tensor:
         md, sd, mc, sc = self.stats
-        return ((self.bundled(x, app_jpeg) - md) / sd + (self.cf(x, app_jpeg) - mc) / sc) / 2
+        return weighted_ensemble_score((self.bundled(x, app_jpeg) - md) / sd, (self.cf(x, app_jpeg) - mc) / sc,
+                                       self.weight_cf)
 
 
 # --------------------------------------------------------------------------- defenses
