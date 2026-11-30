@@ -1,0 +1,111 @@
+{
+  "standardization": {
+    "mean_d": 0.29108540800000005,
+    "std_d": 3.683102047794243,
+    "mean_c": -1.4826349903333333,
+    "std_c": 6.016680344662491
+  },
+  "photo": {
+    "preprocess": "ensemble (photos)",
+    "slope": 3.8062927475166797,
+    "intercept": 0.2855620260411774,
+    "auc": {
+      "defactify": 0.9963804444444444,
+      "mj-dalle-sd-nbp": 0.8630488888888889
+    },
+    "high_threshold": 0.85,
+    "low_threshold": 0.15,
+    "high_target_met": true,
+    "low_target_met": true,
+    "worst_real_high": 0.04,
+    "worst_ai_low": 0.08,
+    "real_high_at_app_bands": 0.024,
+    "ai_low_at_app_bands": 0.08,
+    "min_ai_high_at_app_bands": 0.396,
+    "weight_cf": 0.5
+  },
+  "video": {
+    "preprocess": "ensemble (video)",
+    "slope": 2.916602331204987,
+    "intercept": -1.0336821010176582,
+    "auc": {
+      "deepaction": 0.8603,
+      "df26": 0.8316
+    },
+    "high_threshold": 0.85,
+    "low_threshold": 0.2,
+    "high_target_met": true,
+    "low_target_met": true,
+    "worst_real_high": 0.04,
+    "worst_ai_low": 0.07,
+    "real_high_at_app_bands": 0.0,
+    "ai_low_at_app_bands": 0.03,
+    "min_ai_high_at_app_bands": 0.15
+  },
+  "comparison": {
+    "Photos": {
+      "d": {
+        "defactify": {
+          "auc": 0.956,
+          "tpr5": "78.1%"
+        },
+        "mj-dalle-sd-nbp": {
+          "auc": 0.838,
+          "tpr5": "43.7%"
+        }
+      },
+      "c": {
+        "defactify": {
+          "auc": 0.986,
+          "tpr5": "94.4%"
+        },
+        "mj-dalle-sd-nbp": {
+          "auc": 0.794,
+          "tpr5": "36.3%"
+        }
+      },
+      "s": {
+        "defactify": {
+          "auc": 0.996,
+          "tpr5": "98.0%"
+        },
+        "mj-dalle-sd-nbp": {
+          "auc": 0.863,
+          "tpr5": "51.1%"
+        }
+      }
+    },
+    "Video": {
+      "d": {
+        "deepaction": {
+          "auc": 0.712,
+          "tpr5": "25.0%"
+        },
+        "df26": {
+          "auc": 0.769,
+          "tpr5": "24.0%"
+        }
+      },
+      "c": {
+        "deepaction": {
+          "auc": 0.868,
+          "tpr5": "53.0%"
+        },
+        "df26": {
+          "auc": 0.826,
+          "tpr5": "57.0%"
+        }
+      },
+      "s": {
+        "deepaction": {
+          "auc": 0.86,
+          "tpr5": "42.0%"
+        },
+        "df26": {
+          "auc": 0.832,
+          "tpr5": "49.0%"
+        }
+      }
+    }
+  }
+}
