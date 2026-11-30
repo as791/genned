@@ -1290,6 +1290,26 @@ unchanged), mirrored in `tools/evaluate.py` `APP_ENSEMBLE`. The cut-offs stay HI
 and photo LOW 0.15; at 0.85, up to 6.3% of edited real images would show HIGH. The
 fallback calibration (the bundled model alone) and video are unchanged.
 
+**Parity check on main (commit 4c0d4dd).** Robustness eval
+[46476573313](https://github.com/as791/genned/actions/runs/46476573313) reproduces every
+app-ensemble row of 46453350722 on OpenFake, Defactify, the MJ set, Community
+Forensics-Eval and the phone photos. Unsplash rows differ by up to 0.7 points, and so do
+that set's bundled-model-alone rows, which the weighting doesn't touch: a few downloaded
+photos differed between the runs, not the constants. The headline Unsplash row is identical.
+
+**The universal-pattern figure moves from fit to fit.** Adversarial eval on main
+([46476589727](https://github.com/as791/genned/actions/runs/46476589727), uap, 8/255, 300
+images per class) gave 35.3% [30–41%] direct and 39.3% laundered. The same eval on the
+w60 branch gave 40.3% / 41.7% twice:
+[46444891745](https://github.com/as791/genned/actions/runs/46444891745) and the re-run
+[46492507858](https://github.com/as791/genned/actions/runs/46492507858). Clean scores were
+identical in all three. So the fit is repeatable for identical inputs on the same kind of
+runner, but a tiny change moves it by about 5 points. Two such changes separate main's run
+from the branch runs: the constants rounded to 5 decimals, and a runner in a different
+region (the branch runs were in westus3, main's in eastus). Treat any single universal-pattern figure
+as carrying about ±5 points on top of its sampling interval. This document and the README
+quote the higher, branch figure (41.7%).
+
 ## Evaluation scorecard (round 5 photo model with round 7 weighting, November 2026)
 
 The reference for later rounds: every measure, with its 95% interval, for the app as it
