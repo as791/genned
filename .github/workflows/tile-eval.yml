@@ -1,0 +1,143 @@
+name: Tile eval
+
+# Accuracy round 8: do tiles help with partial AI edits? Scores every photo whole (exactly as
+# the app does) and in overlapping square tiles (tools/tile_eval.py), then compares the app's
+# answer today with the tile rules in tools/tiles.py against the rule fixed before measuring
+# (tools/tile_report.py). Images are used only inside the runners; only numbers are uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: JSON list of dataset names (tools/fetch_all_eval_data.sh)
+        default: '["magicbrush","opensdi-partial","phone-photos","unsplash-phone","fairface","openfake","defactify","mj-dalle-sd-nbp","cf-eval"]'
+      samples_per_class:
+        description: Images per class (real / AI) per dataset
+        default: '300'
+      sample_overrides:
+        description: Per-dataset sizes as name=n,... (the sizes the v0.6.0 evals used, so the whole-photo rows reproduce them)
+        default: 'magicbrush=250,opensdi-partial=150'
+      conditions:
+        description: Conditions (tools/evaluate.py)
+        default: 'original,social'
+      grid:
+        description: Tiles per axis (at least; more along a long edge)
+        default: '3'
+      frac:
+        description: Tile side as a share of the short edge
+        default: '0.5'
+      assets_branch:
+        description: Score the model files + ensemble-params.json from this branch (empty = main's app models)
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJSON(inputs.datasets) }}
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the candidate model files
+        if: inputs.assets_branch != ''
+        env:
+          BRANCH: ${{ inputs.assets_branch }}
+        run: |
+          git fetch --depth 1 origin "$BRANCH"
+          git checkout FETCH_HEAD -- app/src/main/assets/models internal-docs/ensemble-params.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies (CPU only, no torch)
+        run: pip install "onnxruntime>=1.18,<2" "pillow>=10,<12" "numpy>=1.26,<3" "datasets>=2.19,<5"
+
+      - name: Fetch ${{ matrix.dataset }}
+        env:
+          DATASET: ${{ matrix.dataset }}
+          DEFAULT_N: ${{ inputs.samples_per_class }}
+          OVERRIDES: ${{ inputs.sample_overrides }}
+        run: |
+          N="$DEFAULT_N"
+          for pair in ${OVERRIDES//,/ }; do
+            if [ "${pair%%=*}" = "$DATASET" ]; then N="${pair#*=}"; fi
+          done
+          echo "Fetching $N per class"
+          tools/fetch_all_eval_data.sh "$N" "$DATASET"
+
+      - name: Score whole photos and tiles
+        env:
+          DATASET: ${{ matrix.dataset }}
+          CONDITIONS: ${{ inputs.conditions }}
+          GRID: ${{ inputs.grid }}
+          FRAC: ${{ inputs.frac }}
+          PARAMS: ${{ inputs.assets_branch != '' && 'internal-docs/ensemble-params.json' || '' }}
+        run: |
+          set -o pipefail
+          mkdir -p results
+          python tools/tile_eval.py \
+            --model app/src/main/assets/models/ai-image-detector.onnx \
+            --commfor-onnx app/src/main/assets/models/commfor-224.onnx \
+            ${PARAMS:+--ensemble-params "$PARAMS"} \
+            --dataset "eval-data/$DATASET" --dataset-name "$DATASET" \
+            --conditions "$CONDITIONS" --grid "$GRID" --frac "$FRAC" \
+            --out "results/tiles-$DATASET.jsonl"
+          if [ -f "eval-data/$DATASET/groups.csv" ]; then cp "eval-data/$DATASET/groups.csv" "results/groups-$DATASET.csv"; fi
+
+      # The numbers also go into this job's log, so they survive a failed upload.
+      - name: Print this dataset's numbers
+        run: python tools/tile_report.py results
+
+      - name: Upload results (numbers only)
+        id: upload
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiles-${{ matrix.dataset }}
+          path: results/
+
+      - name: Wait before uploading again
+        if: always() && steps.upload.outcome == 'failure'
+        run: sleep 300
+
+      - name: Upload results again (the artifact service was unavailable)
+        if: always() && steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiles-${{ matrix.dataset }}
+          path: results/
+          overwrite: true
+
+  report:
+    needs: score
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install "numpy>=1.26,<3"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tiles-*
+          merge-multiple: true
+          path: results
+      - name: Report
+        run: |
+          python tools/tile_report.py results --json results/verdicts.json > results/report.md
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat results/report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tile-report
+          path: results/report.md
