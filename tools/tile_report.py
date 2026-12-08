@@ -255,7 +255,8 @@ def faces_table(groups, groups_csv: Path | None) -> str:
     if groups_csv is None or not groups_csv.exists() or ("fairface", "original") not in groups:
         return "## 6. Real faces by group\n\n(no FairFace labels in this run)"
     with groups_csv.open() as f:
-        labels = {row["file"]: row for row in csv.DictReader(f)}
+        # groups.csv names files by their path in the dataset ("real/xyz.jpg"); tiles rows by name.
+        labels = {Path(row["file"]).name: row for row in csv.DictReader(f)}
     rows = [r for r in groups[("fairface", "original")] if r["label"] == 0]
     out = ["## 6. Real faces (FairFace, unedited) shown \"Uncertain\", by group", "",
            "Rule L never adds a \"Likely AI\" answer, so the false-alarm flags can't change; this shows who would "

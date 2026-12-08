@@ -1310,6 +1310,61 @@ region (the branch runs were in westus3, main's in eastus). Treat any single uni
 as carrying about ±5 points on top of its sampling interval. This document and the README
 quote the higher, branch figure (41.7%).
 
+### Accuracy round 8: tiles for partial AI edits (tried, not shipped)
+
+**Question.** v0.6.0 shows 60.0% [54–66%] of MagicBrush's AI-inpainted photos as "Likely not
+AI-generated". Both models judge the whole picture, so a small edited area barely moves
+the score. Does scoring overlapping tiles fix this without retraining?
+
+**Method** (`tools/tiles.py`, `tools/tile_eval.py`, `tools/tile_report.py`; Tile eval
+[48006724915](https://github.com/as791/genned/actions/runs/48006724915), v0.6.0 models,
+unedited and after a social re-save):
+- **Tiles:** square, side half the short edge, at least 3 per axis (3×3 for 4:3 photos, 3×4
+  for 16:9), each scored like a whole photo.
+- **Rule L:** a whole-photo "Likely not" becomes "Uncertain" when the highest tile reaches t.
+  It can't add a "Likely AI" answer.
+- **Sweep:** t from 0.30 to 0.90, with the tile scored by the ensemble, Community Forensics
+  alone, or the bundled model alone.
+- **Pass rule, fixed before measuring:**
+  - MagicBrush "Likely not" must fall beyond its interval in both conditions;
+  - real phone photos may lose at most 5 points of definite answers.
+- **Parity:** the whole-photo rows reproduce the v0.6.0 evals exactly (MagicBrush 60.0%,
+  phone photos answered 65.7%, OpenFake AI LOW 7.0%, cf-eval 12.7%, OpenSDI 34.0%).
+
+**Result: none of the 21 settings passes.** Lifting edited photos out of "Likely not" costs
+real photos almost one for one. Ensemble tile score:
+
+| t | MagicBrush shown "Likely not" (unedited / social) | Real phone photos answered (unedited / social) | OpenSDI shown "Likely not" |
+|---|---|---|---|
+| today | 60.0% / 63.6% | 65.7% / 58.3% | 34.0% |
+| 0.50 | 40.4% [35–47] / 50.8% | 54.0% / 53.3% | 26.7% |
+| 0.60 | 45.2% [39–51] / 55.6% | 57.3% / 54.7% | 29.3% |
+| 0.70 | 50.4% [44–57] / 58.0% | 60.7% / 57.0% | 30.3% |
+
+The single-model tile scores are worse:
+- **Community Forensics alone** costs more answers on Unsplash and FairFace.
+- **The bundled model alone** fires on most real photos: 23.7% of phone photos answered at
+  t = 0.50.
+
+**Why.** Up close, the models barely tell an edit from the untouched photo. The AUC of the
+highest tile on MagicBrush is 0.659 against 0.608 for the whole photo, and 0.576 against
+0.593 after a social re-save. A tile that looks AI is about as likely in a real photo as in
+an edited one.
+
+**Other findings:**
+- **Rule H** ("Uncertain" becomes "Likely AI" when 2 tiles reach 0.95) raised real phone
+  photos shown "Likely AI" from 0.7% to 1.3%, so it was not considered further.
+- **Community Forensics tiles on the outside set:** the max-tile AUC on Community
+  Forensics-Eval is 0.929 against 0.864 for the whole photo, a lead for a later round on
+  the outside-set weakness. Most of the gain is gone after a social re-save (0.872 against
+  0.859).
+- **Cost:** tiles take 6× the whole-photo time on the CI runner (1,159 ms against 192 ms
+  median).
+
+Nothing in the app changed. Partial edits stay a documented limit. A fix needs a model
+that localizes edits (trained on inpainting masks), not the same whole-image models run
+on crops.
+
 ## Evaluation scorecard (round 5 photo model with round 7 weighting, November 2026)
 
 The reference for later rounds: every measure, with its 95% interval, for the app as it

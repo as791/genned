@@ -181,6 +181,17 @@ class ReportTest(unittest.TestCase):
             _, verdicts = tile_report.preset_rule(groups)
             self.assertFalse(next(v for v in verdicts if v["variant"] == "ensemble" and v["t"] == 0.6)["pass"])
 
+    def test_faces_join_groups_csv_paths_by_file_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write(folder, "fairface", [(0, 0.05, [0.7]), (0, 0.05, [0.1])])
+            (folder / "groups-fairface.csv").write_text(
+                "file,ethnicity,gender,age\nreal/0.png,A,Female,3-9\nreal/1.png,B,Male,20-29\n")
+            groups = tile_report.group_rows(tile_report.load(folder)[0])
+            text = tile_report.faces_table(groups, folder / "groups-fairface.csv")
+            self.assertIn("| age: 3-9 | 1 | 0.0% | 100.0%", text)
+            self.assertIn("| age: 20-29 | 1 | 0.0% | 0.0%", text)
+
     def test_full_report_prints(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
