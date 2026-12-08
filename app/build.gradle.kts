@@ -19,7 +19,8 @@ android {
     defaultConfig {
         applicationId = "com.genned.app"
         minSdk = 26
-        targetSdk = 35
+        // Android 16: Google Play requires API 36 for new apps (from 31 Aug 2026).
+        targetSdk = 36
         // CI sets GENNED_VERSION_CODE (1000 + workflow run number) so every CI build can be
         // uploaded to Play as an update; local builds stay at 1. Each APK's own versionCode is
         // this x 10 + its ABI offset (androidComponents below).
