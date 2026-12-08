@@ -33,6 +33,7 @@ is also the key every installed copy trusts. Without it, no update can ever inst
 an existing copy. If the app goes to Play later, enrol in Play App Signing with **this same
 key** (Play Console's "use a key from Java keystore" option, not a Google-generated key).
 Then GitHub and Play installs can update each other.
+[PLAY_SUBMISSION.md](PLAY_SUBMISSION.md) walks through the whole Play submission.
 
 ## Publishing a release
 

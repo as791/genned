@@ -335,7 +335,7 @@ turn it back on" message. Re-enabling from Settings gets a fresh consent grant.
 - Does not persist the captured screen frame beyond the single analysis it was
   captured for (deleted after; see `internal-docs/PRIVACY.md`).
 - Is not published to any Play Store listing claim as a "silent" or "background"
-  feature — see `internal-docs/PLAY_STORE_CHECKLIST.md` for the disclosure this requires
+  feature — see `internal-docs/PLAY_SUBMISSION.md` for the disclosure this requires
   before any store submission.
 
 ## Why no DI framework

@@ -120,7 +120,7 @@ the same on-device pipeline as any other check. Never continuous/automatic
 analysis, never a read of the other app's actual content, and always carries a
 mandatory persistent notification while active. This was a deliberate, informed
 scope decision (not a silent addition) given real Play Store policy and privacy
-tradeoffs — see `internal-docs/PLAY_STORE_CHECKLIST.md` before any store submission with
+tradeoffs — see `internal-docs/PLAY_SUBMISSION.md` before any store submission with
 this feature enabled.
 
 Not yet done for this feature: an interval-based "auto-capture" mode was
