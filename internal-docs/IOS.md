@@ -41,7 +41,7 @@ account and at least two test iPhones.
 | Two-model ensemble, ONNX Runtime | Core ML (converted models) or ONNX Runtime with the Core ML execution provider. See "Running the models". | None if parity holds. |
 | Content Credentials (c2pa-android) | `contentauth/c2pa-swift` (formerly c2pa-ios) [S7] with the same bundled trust lists. | None if conformance holds. |
 | EXIF and generator metadata | ImageIO (`CGImageSourceCopyPropertiesAtIndex`) for EXIF; port `PngChunkReader` for PNG text chunks. | None. |
-| Screenshot detection and crop (`ScreenshotCrop`) | Same logic. The screen size comes from `UIScreen`; iOS gives no file name from the picker, so use the screenshot media subtype when available, otherwise the size check alone. | Possibly a little less accurate on screenshots shared from other apps. |
+| Screenshot detection and crop (`ScreenshotCrop`) | Same logic, with the screen size from `UIScreen`. Check on iOS which file name, if any, the share sheet and picker provide; the size check works without it. | Possibly a little less accurate if no file name is available. |
 | History (Room, ≤256 px thumbnails, no backup) | SwiftData or SQLite in the app container. Exclude it from iCloud backup (`isExcludedFromBackup`). | None. |
 | "Share result" card (score and reasons, never the image) | Render the card with SwiftUI `ImageRenderer` and share it with `ShareLink` / `UIActivityViewController`. | None. |
 | Text, translations | String catalogs. The texts in `EvidenceTexts` and the Android `strings.xml` carry over. | None. |
@@ -343,8 +343,8 @@ evidence:
   key, never commit any of them. Runs from forks get no secrets, so they build unsigned.
 - **Tests on simulators:** unit tests (Swift and KMP), the parity test against
   `tools/evaluate.py` outputs, the C2PA conformance test and snapshot (screenshot) tests
-  of the result screens, matching the Android screenshot tests. Core ML runs on the
-  simulator on the CPU, which is fine for parity but not for speed.
+  of the result screens, matching the Android screenshot tests. Simulator timings
+  don't represent an iPhone's Neural Engine, so use them for parity, not speed.
 - **On-device benchmark:** GitHub's hosted runners have no iPhones. Options: the owner
   runs a small benchmark target from Xcode on a real iPhone before each release and pastes
   the numbers into MODEL.md, or the project pays for a device cloud. Images used are the
@@ -382,7 +382,7 @@ to be used, add about 1–2 weeks (estimate) for the runtime, its size and a cus
 | Risk | Effect | Mitigation |
 |---|---|---|
 | fp16 Core ML moves scores across a band edge | Different answers on iOS than Android | Parity test with a band check (M0); fall back to fp32 or mixed precision, or ONNX Runtime. |
-| Resampling differences (bilinear on Android vs iOS) | Small logit shifts, especially for the ViT (ARCHITECTURE notes it is sensitive to off-by-one pixels) | Compare preprocessed tensors with Python before model outputs; implement the resize explicitly (vImage or a small custom kernel) rather than relying on system defaults. |
+| Resampling differences (bilinear on Android vs iOS) | Small logit shifts, especially for the ViT (`AIImageClassifierProvider` notes that off-by-one pixels move its logit noticeably) | Compare preprocessed tensors with Python before model outputs; implement the resize explicitly (vImage or a small custom kernel) rather than relying on system defaults. |
 | Share Extension memory (~120 MB, unpublished, may change) | Crashes when sharing | Hand-off design; never load models in the extension unless measured with margin on the oldest device. |
 | Hand-off adds a tap; no supported way to open the app from the extension | Worse first impression than Android | Clear wording in the extension; the photo picker and the Shortcuts action as direct paths. |
 | Download over 200 MB | Cellular prompt for users with the default setting | Ship fp16; measure the real download size from the first TestFlight build. Never move models to runtime downloads. |
