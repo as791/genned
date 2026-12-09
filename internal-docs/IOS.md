@@ -18,8 +18,8 @@ real differences are:
   "it cannot send anything" becomes "it contains no networking code", checked in CI
   against the built binary. Users can check it themselves with iOS's App Privacy Report.
 
-The models convert to Core ML: both photo models converted on Linux in this research, at
-43.5 MB and 35.3 MB in fp16. Running and comparing them against `tools/evaluate.py` needs a
+The models convert to Core ML: all four (the photo pair and the video pair) converted on
+Linux in this research, 157.5 MB in total in fp16. Running and comparing them against `tools/evaluate.py` needs a
 Mac, so that is the first step of M1. The main technical risk is memory. A Share
 Extension is reported to be limited to about 120 MB, and Android peaks at about 411 MB for
 a photo check (emulator). So plan for the extension to hand the file to the main app, and
@@ -79,12 +79,13 @@ torch 2.15.0 and onnxruntime 1.32.0. Steps:
 
 1. The shipped files store weights as fp16 and cast them to fp32 at load, which onnx2torch
    can't read. Folding each `fp16 initializer → Cast(float)` pair into an fp32 initializer
-   (what ONNX Runtime does at load) fixes that: 74 casts in `commfor-224.onnx`, 180 in
-   `ai-image-detector.onnx`.
+   (what ONNX Runtime does at load) fixes that: 74 casts in each Community Forensics file, 180 in
+   each EfficientNet-B4 file.
 2. onnx2torch converted the folded graphs. On 8 synthetic inputs (noise, a gradient, a
    checkerboard, clipped Gaussian; 6 distinct, since two patterns repeat), the PyTorch
    outputs matched onnxruntime on the **original shipped file** to a maximum logit
-   difference of **2.1e-5** (Community Forensics) and **3.6e-6** (EfficientNet-B4).
+   difference of **2.1e-5** (`commfor-224`), **3.6e-6** (`ai-image-detector`), **2.0e-5**
+   (`commfor-224-video`) and **2.3e-5** (`ai-image-detector-video`).
 3. `coremltools.convert(..., convert_to="mlprogram", minimum_deployment_target=iOS16)`
    saved both models in fp32 and fp16 in 2–4 s each.
 
@@ -92,19 +93,22 @@ torch 2.15.0 and onnxruntime 1.32.0. Steps:
 |---|---|---|---|
 | `commfor-224.onnx` | 43,539,685 B | 86,780,898 B | 43,462,516 B |
 | `ai-image-detector.onnx` | 35,210,033 B | 70,246,675 B | 35,288,720 B |
+| `commfor-224-video.onnx` | 43,539,685 B | 86,780,898 B | 43,462,516 B |
+| `ai-image-detector-video.onnx` | 35,210,033 B | 70,246,675 B | 35,288,720 B |
+| **All four** | 157,499,436 B | 314,055,146 B | 157,502,472 B |
 
 Not measured, because Core ML prediction needs macOS ("Model prediction is only supported
 on macOS", from coremltools; also documented [S13]): Core ML's own outputs, fp16 against
 fp32 accuracy, speed and memory. coremltools also warned that torch 2.15 is newer than the
-last version it was tested with (2.7); pin torch 2.7 in the real pipeline. The video
-files have the same architectures, so their sizes should match the photo files; that is
-inferred, not measured. **First step of M1:** repeat this on a Mac, run `predict()`, and
+last version it was tested with (2.7); pin torch 2.7 in the real pipeline. Each video file
+converts to the same size as its photo counterpart, as expected for the same
+architecture with different weights. **First step of M0:** repeat this on a Mac, run `predict()`, and
 compare with onnxruntime.
 
 ### Size: fp32 or fp16
 
-- **fp16** keeps the download about where Android is: four models ≈ 157 MB, the same as
-  the APK assets. fp32 would double it to ≈ 314 MB.
+- **fp16** keeps the download about where Android is: the four Core ML models measure 157.5 MB,
+  the same as the APK assets. fp32 would double it to 314.1 MB (measured above).
 - Android stores fp16 but **computes in fp32**. Core ML in fp16 also computes in fp16,
   which the Neural Engine needs. That can move logits, so fp16 has to pass the parity test
   below. If it fails, the options are fp32 weights (larger download, GPU/CPU only) or
