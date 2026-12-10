@@ -388,6 +388,25 @@ class FetchResumeTest(unittest.TestCase):
             self.assertIn(hashlib.sha256(b"ai-a").hexdigest(), hashes)
             self.assertEqual(len(hashes), 3)
 
+    def test_generator_filters(self):
+        import re
+
+        import fetch_eval_data
+
+        keep = fetch_eval_data.keep_row
+        only = re.compile(r"nano.?banana", re.IGNORECASE)
+        exclude = re.compile(r"midjourney", re.IGNORECASE)
+        self.assertTrue(keep("nano-banana-pro", True, None, only))
+        self.assertTrue(keep("Nano Banana", True, None, only))
+        self.assertFalse(keep("gpt-image-2", True, None, only))
+        self.assertTrue(keep("real", False, None, only), "--only-generators never drops real rows")
+        self.assertTrue(keep("imagenet", False, None, only))
+        self.assertFalse(keep("midjourney-7", True, exclude, None))
+        self.assertFalse(keep("midjourney-7", False, exclude, None), "--exclude-generators drops any matching row")
+        self.assertTrue(keep("flux.2-dev", True, exclude, None))
+        self.assertFalse(keep("nano-banana-midjourney", True, exclude, only), "exclude wins over only")
+        self.assertTrue(keep("anything", True))
+
     def test_existing_state_empty_dir(self):
         import tempfile
 

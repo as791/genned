@@ -6,7 +6,8 @@
 #   names: defactify, mj-dalle-sd-nbp (the default set), openfake, phone-photos (real only),
 #          unsplash-phone (real only), cf-eval, fairface (real only, with groups),
 #          magicbrush (real photos and their AI edits), utkface (real, by age),
-#          gan-faces (StyleGAN faces vs real), opensdi-partial (AI-inpainted, AI only)
+#          gan-faces (StyleGAN faces vs real), opensdi-partial (AI-inpainted, AI only),
+#          openfake-nanobanana (OpenFake test split, Nano Banana models only, vs real)
 set -u
 PER_CLASS="${1:-250}"
 shift || true
@@ -44,6 +45,17 @@ fetch() {
         --out eval-data/openfake --per-class "$PER_CLASS" \
         --label-col label --ai-values fake --real-values real --generator-col model \
         --max-per-generator $(( (PER_CLASS + 9) / 10 )) --max-scan 40000
+      ;;
+    openfake-nanobanana)
+      # OpenFake's test split as in the openfake preset (evaluation only), but AI images from
+      # Google's Nano Banana models only (Nano Banana / Gemini 2.5 Flash Image and Nano Banana
+      # Pro / Gemini 3 Pro Image, under whichever names the split uses), against its real
+      # photos. No per-generator cap; the fetch log lists the generators found.
+      python tools/fetch_eval_data.py \
+        --dataset ComplexDataLab/OpenFake --config core --split test --strict-split \
+        --out eval-data/openfake-nanobanana --per-class "$PER_CLASS" \
+        --label-col label --ai-values fake --real-values real --generator-col model \
+        --only-generators 'nano.?banana|gemini-2\.5-flash-image|gemini-3-pro-image' --max-scan 400000
       ;;
     phone-photos)
       # Real only: smartphone photos from LAION-Mobile (arXiv 2609.11134; a community MDS

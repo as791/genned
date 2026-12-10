@@ -104,6 +104,18 @@ def spread_data_files(dataset: str, spec: str, spread: int) -> list[str]:
     return sorted({files[round(i * step)] for i in range(spread)})
 
 
+def keep_row(generator: str, label_is_ai: bool, exclude: "re.Pattern | None" = None,
+             only: "re.Pattern | None" = None) -> bool:
+    """Whether a row passes the generator filters: --exclude-generators drops any row whose
+    generator matches (real ones too, as before); --only-generators keeps only AI rows whose
+    generator matches and never drops a real row."""
+    if exclude is not None and exclude.search(generator):
+        return False
+    if only is not None and label_is_ai and not only.search(generator):
+        return False
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", required=True, help="Hugging Face dataset id")
@@ -122,6 +134,9 @@ def main() -> None:
     parser.add_argument("--exclude-generators", default=None,
                         help="Skip rows whose generator (its --generator-names name for integer ids) matches this "
                              "regex (case-insensitive), e.g. generators whose images may not be used for training")
+    parser.add_argument("--only-generators", default=None,
+                        help="Keep only AI rows whose generator matches this regex (case-insensitive), e.g. one "
+                             "model family for a per-generator test set; real rows are kept as usual")
     parser.add_argument("--max-per-generator", type=int, default=None,
                         help="Cap AI images per generator, so a dataset with many generators (as a free-text "
                              "column) isn't dominated by its most common one")
@@ -229,11 +244,14 @@ def main() -> None:
 
     if args.exclude_generators and generator_col is None:
         fail("--exclude-generators needs --generator-col.", features)
+    if args.only_generators and generator_col is None:
+        fail("--only-generators needs --generator-col.", features)
     exclude = re.compile(args.exclude_generators, re.IGNORECASE) if args.exclude_generators else None
+    only = re.compile(args.only_generators, re.IGNORECASE) if args.only_generators else None
 
     # Excluded generators get no share of the AI quota, so the kept ones fill it.
     ai_generators = [g for g in (generator_names or [])
-                     if g.lower() != "real" and not (exclude and exclude.search(g))]
+                     if g.lower() != "real" and keep_row(g, True, exclude, only)]
     if exclude is not None and generator_names is not None:
         print(f"Excluded generators: {[g for g in generator_names if exclude.search(g)] or 'none'}")
     per_generator_quota = (
@@ -266,10 +284,15 @@ def main() -> None:
             if scanned % 250 == 0 or time.time() - last_report >= 30:
                 report()
                 last_report = time.time()
-            if exclude is not None and exclude.search(generator_of(row)):
+            generator = generator_of(row) if generator_col is not None else ""
+            # Excluded rows are skipped before their label is read, as before.
+            if exclude is not None and exclude.search(generator):
                 excluded += 1
                 continue
             label_is_ai = is_ai(row[label_col])
+            if not keep_row(generator, label_is_ai, None, only):
+                excluded += 1
+                continue
             # Counts are keyed by folder name ("real" or the ai/<generator> folder), as on disk.
             key = generator_of(row).replace("/", "_") if label_is_ai else "real"
             if generator_col is not None and generator_of(row).lower() == "real" and label_is_ai:
